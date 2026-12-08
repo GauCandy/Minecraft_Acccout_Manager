@@ -1,0 +1,3 @@
+# Linux scripts and desktop entries must keep LF line endings or sh/dpkg reject them.
+*.sh text eol=lf
+*.desktop text eol=lf
