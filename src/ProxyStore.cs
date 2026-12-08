@@ -52,13 +52,15 @@ public static class ProxyStore
     private static readonly object StorageGate = new();
     private static int rotationIndex;
 
-    /// <summary>Các proxy dùng được để xoay vòng / chạy song song (bỏ proxy đang lỗi; nếu tất cả lỗi thì dùng hết).</summary>
+    /// <summary>Các proxy dùng được để xoay vòng / chạy song song; bỏ proxy lỗi và địa chỉ trùng.</summary>
     public static List<SavedProxy> GetCandidates()
     {
         var list = LoadAll();
         var candidates = list.Where(p => !p.Status.StartsWith("Lỗi", StringComparison.OrdinalIgnoreCase)
-            && p.FailureKind is ProxyCheckFailure.None or ProxyCheckFailure.Canceled).ToList();
-        return candidates.Count == 0 ? list : candidates;
+            && p.FailureKind is ProxyCheckFailure.None or ProxyCheckFailure.Canceled)
+            .Where(p => CreateWebProxy(p.Address) != null)
+            .DistinctBy(p => p.Address, StringComparer.Ordinal).ToList();
+        return candidates;
     }
 
     public static SavedProxy? GetNextRotatingProxy()

@@ -61,7 +61,7 @@ public class SavedAccount
 
 public static class CookieStore
 {
-    public static readonly string StorageDir = Path.Combine(
+    public static readonly string StorageDir = AppContext.GetData("MinecraftAccountManager.PreviewDirectory") as string ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         "minecraft_cookie_manager"
     );

@@ -1,0 +1,877 @@
+<!-- Avalonia port of src/MainWindow.xaml: same layout, colours and sizes on Windows and Linux. -->
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MinecraftSessionTool.MainWindow"
+        Title="Minecraft Account Manager" Width="1160" Height="780" MinWidth="640" MinHeight="520"
+        WindowStartupLocation="CenterScreen" Background="#FAF8FC" Foreground="#332A42" FontSize="13"
+        Icon="/Assets/app.ico" UseLayoutRounding="True" DragDrop.AllowDrop="True"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="42" WindowDecorations="BorderOnly">
+  <Window.Styles>
+    <!-- Plain buttons (WPF "Button" style) -->
+    <Style Selector="Button">
+      <Setter Property="Background" Value="#F1EBF8" />
+      <Setter Property="Foreground" Value="#6F4FA6" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="13,7" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="RenderTransform" Value="none" />
+      <!-- WPF buttons stretch by default; Fluent's left-align them. -->
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="BtnBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Name="ContentHost" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                              RecognizesAccessKey="True" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button:pointerover /template/ Border#BtnBorder"><Setter Property="Opacity" Value="0.82" /></Style>
+    <Style Selector="Button:focus-visible /template/ Border#BtnBorder"><Setter Property="BorderBrush" Value="#59416F" /></Style>
+    <Style Selector="Button:pressed /template/ Border#BtnBorder"><Setter Property="Opacity" Value="0.65" /></Style>
+    <Style Selector="Button:disabled /template/ Border#BtnBorder"><Setter Property="Opacity" Value="0.38" /></Style>
+    <Style Selector="Button:disabled"><Setter Property="Cursor" Value="Arrow" /></Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#7C5CB7" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="#FDF0F0" />
+      <Setter Property="Foreground" Value="#C0392B" />
+    </Style>
+    <Style Selector="Button.caption">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="Button.caption Path">
+      <Setter Property="Stroke" Value="#6F4FA6" />
+      <Setter Property="StrokeThickness" Value="1" />
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="10" />
+    </Style>
+
+    <!-- CheckBox -->
+    <Style Selector="CheckBox">
+      <Setter Property="MinWidth" Value="36" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="#6F4FA6" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="HitArea" Background="Transparent" CornerRadius="7" Padding="7" BorderThickness="1" BorderBrush="Transparent">
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Name="CheckSurface" Width="22" Height="22" CornerRadius="6" Background="White" BorderBrush="#B9A5CF" BorderThickness="1.5" VerticalAlignment="Center">
+                <Grid>
+                  <Path Name="CheckMark" Data="M 4,10 L 8,14 L 16,6" Stroke="White" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" IsVisible="False" />
+                  <Border Name="MixedMark" Height="3" Width="10" CornerRadius="1.5" Background="White" VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="False" />
+                </Grid>
+              </Border>
+              <ContentPresenter Name="CheckContent" Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}" RecognizesAccessKey="True"
+                                IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="CheckBox:pointerover /template/ Border#CheckSurface"><Setter Property="BorderBrush" Value="#7C5CB7" /></Style>
+    <Style Selector="CheckBox:checked /template/ Border#CheckSurface">
+      <Setter Property="Background" Value="#7C5CB7" />
+      <Setter Property="BorderBrush" Value="#7C5CB7" />
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Path#CheckMark"><Setter Property="IsVisible" Value="True" /></Style>
+    <Style Selector="CheckBox:indeterminate /template/ Border#CheckSurface">
+      <Setter Property="Background" Value="#7C5CB7" />
+      <Setter Property="BorderBrush" Value="#7C5CB7" />
+    </Style>
+    <Style Selector="CheckBox:indeterminate /template/ Border#MixedMark"><Setter Property="IsVisible" Value="True" /></Style>
+    <Style Selector="CheckBox:disabled /template/ Border#HitArea"><Setter Property="Opacity" Value="0.4" /></Style>
+    <Style Selector="CheckBox:disabled"><Setter Property="Cursor" Value="Arrow" /></Style>
+    <Style Selector="CheckBox:focus-visible /template/ Border#CheckSurface">
+      <Setter Property="BorderBrush" Value="#49306F" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+
+    <Style Selector="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="#9584A8" />
+      <Setter Property="Margin" Value="0,0,0,5" />
+    </Style>
+
+    <!-- Cards -->
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="White" />
+      <Setter Property="BorderBrush" Value="#EAE0F2" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="16" />
+    </Style>
+    <Style Selector="Border.dialog">
+      <Setter Property="Background" Value="#FFFCFF" />
+      <Setter Property="BorderBrush" Value="#E8DCEF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="22" />
+      <Setter Property="Margin" Value="24" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="BoxShadow" Value="0 7 30 0 #3834233E" />
+    </Style>
+    <Style Selector="Grid.backdrop">
+      <Setter Property="Background" Value="#77392C49" />
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="Grid.RowSpan" Value="2" />
+    </Style>
+
+    <!-- Text inputs -->
+    <Style Selector="TextBox.input, TextBox.readonly">
+      <Setter Property="Foreground" Value="#3F3452" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="SelectionBrush" Value="#C9B3E4" />
+      <Setter Property="SelectionForegroundBrush" Value="#332A42" />
+      <Setter Property="CaretBrush" Value="#59416F" />
+    </Style>
+    <Style Selector="TextBox.input">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="BorderBrush" Value="#E2D6F0" />
+      <Setter Property="Padding" Value="11,7" />
+    </Style>
+    <Style Selector="TextBox.readonly">
+      <Setter Property="Background" Value="#F9F7FC" />
+      <Setter Property="BorderBrush" Value="#EAE2F2" />
+      <Setter Property="Padding" Value="11,8" />
+      <Setter Property="IsReadOnly" Value="True" />
+    </Style>
+    <Style Selector="TextBox.input:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="BorderBrush" Value="#E2D6F0" />
+    </Style>
+    <Style Selector="TextBox.input:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="BorderBrush" Value="#B697D6" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="TextBox.readonly:pointerover /template/ Border#PART_BorderElement, TextBox.readonly:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="#F9F7FC" />
+      <Setter Property="BorderBrush" Value="#EAE2F2" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="TextBox.bare">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="TextBox.bare /template/ Border#PART_BorderElement, TextBox.bare:pointerover /template/ Border#PART_BorderElement, TextBox.bare:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="TextBox:pointerover /template/ TextBlock#PART_Watermark, TextBox:focus /template/ TextBlock#PART_Watermark">
+      <Setter Property="Foreground" Value="#B0A2C0" />
+    </Style>
+
+    <!-- Account menu -->
+    <Style Selector="ContextMenu.account">
+      <Setter Property="Background" Value="#FFFCFF" />
+      <Setter Property="Foreground" Value="#59416F" />
+      <Setter Property="BorderBrush" Value="#E2D6F0" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="6" />
+    </Style>
+    <Style Selector="MenuItem.account">
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="#59416F" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="ItemSurface" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}" Margin="0,1">
+            <ContentPresenter Name="HeaderHost" Content="{TemplateBinding Header}" RecognizesAccessKey="True" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="MenuItem.account:pointerover /template/ Border#ItemSurface, MenuItem.account:selected /template/ Border#ItemSurface">
+      <Setter Property="Background" Value="#EDE2F6" />
+    </Style>
+    <Style Selector="MenuItem.account:disabled /template/ Border#ItemSurface"><Setter Property="Opacity" Value="0.4" /></Style>
+
+    <Style Selector="ToolTip">
+      <Setter Property="Background" Value="#FFFCFF" />
+      <Setter Property="Foreground" Value="#59416F" />
+      <Setter Property="BorderBrush" Value="#E2D6F0" />
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="MaxWidth" Value="360" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="ProgressBar">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="2" />
+    </Style>
+    <Style Selector="RadioButton">
+      <Setter Property="Foreground" Value="#332A42" />
+    </Style>
+
+    <!-- Sidebar navigation -->
+    <Style Selector="Border.nav">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.nav.selected">
+      <Setter Property="Background" Value="#EDE2F6" />
+      <Setter Property="BorderBrush" Value="#C9B3E4" />
+    </Style>
+    <Style Selector="Border.nav TextBlock.label">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#7D6B92" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.nav.selected TextBlock.label">
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="#5E3D8E" />
+    </Style>
+    <Style Selector="Border.nav Border.count">
+      <Setter Property="Background" Value="#EBE2F2" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.nav.selected Border.count"><Setter Property="Background" Value="#DFCEF2" /></Style>
+    <Style Selector="Border.nav Border.count TextBlock">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="#85719B" />
+    </Style>
+    <Style Selector="Border.nav.selected Border.count TextBlock"><Setter Property="Foreground" Value="#6C4CA7" /></Style>
+  </Window.Styles>
+
+  <Grid Background="#FAF8FC" x:Name="LayoutRoot" RowDefinitions="42,*">
+    <!-- Window title bar -->
+    <Border x:Name="TitleBar" Background="#F4EEF9" BorderBrush="#EAE0F2" BorderThickness="0,0,0,1">
+      <Grid Margin="16,0,6,0" ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Image Source="/Assets/cookie.png" Width="20" Height="20" Margin="0,0,8,0" RenderOptions.BitmapInterpolationMode="None" />
+          <TextBlock Text="Minecraft Account Manager" FontSize="12" FontWeight="SemiBold" Foreground="#5E4B7A" VerticalAlignment="Center" TextWrapping="NoWrap" />
+          <Border x:Name="VersionEggTarget" Background="#E6DBF2" CornerRadius="5" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
+            <TextBlock x:Name="TitleVersionText" Text="v1.0.2" FontSize="9" FontWeight="Bold" Foreground="#7756A8" />
+          </Border>
+        </StackPanel>
+        <Button x:Name="UpdateBadge" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,12,0" Padding="12,6"
+                Background="#FFF0DA" Foreground="#B66D25" BorderBrush="#EAC18E" BorderThickness="1" IsVisible="False"
+                Click="UpdateBadge_Click" ToolTip.Tip="Xem và cài đặt phiên bản mới">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="↑" FontSize="15" FontWeight="Bold" Margin="0,0,7,0" />
+            <TextBlock x:Name="UpdateBadgeText" Text="Có bản mới" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <StackPanel x:Name="CaptionButtons" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Classes="caption" Click="Minimize_Click" ToolTip.Tip="Thu nhỏ">
+            <Path Data="M0,5.5 L10,5.5" />
+          </Button>
+          <Button Classes="caption" Click="Maximize_Click" ToolTip.Tip="Phóng to / Khôi phục">
+            <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" />
+          </Button>
+          <Button Classes="caption" Click="Close_Click" ToolTip.Tip="Đóng">
+            <Path Data="M0,0 L10,10 M10,0 L0,10" />
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Main workspace: category sidebar + active content -->
+    <Grid x:Name="MainWorkspace" Grid.Row="1" ColumnDefinitions="200,*">
+      <Border Background="#F4EEF8" BorderBrush="#EAE0F2" BorderThickness="0,0,1,0">
+        <Grid Margin="12,14,12,12" RowDefinitions="Auto,*,Auto">
+          <StackPanel>
+            <TextBlock Text="DANH MỤC" FontSize="10" FontWeight="Bold" Foreground="#9C8BAC" Margin="6,0,0,10" />
+            <Border x:Name="NavCookieBtn" Classes="nav selected" PointerPressed="NavCookie_Click">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Text="🍪" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="label" Text="Account" />
+                <Border Grid.Column="2" Classes="count"><TextBlock x:Name="CategoryCookieCount" Text="0" /></Border>
+              </Grid>
+            </Border>
+            <Border x:Name="NavProxyBtn" Classes="nav" PointerPressed="NavProxy_Click">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Text="🌐" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="label" Text="Proxy" />
+                <Border Grid.Column="2" Classes="count"><TextBlock x:Name="CategoryProxyCount" Text="0" /></Border>
+              </Grid>
+            </Border>
+            <Border x:Name="NavLogsBtn" Classes="nav" PointerPressed="NavLogs_Click">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Path Width="15" Height="15" Margin="0,0,10,0" VerticalAlignment="Center" Stroke="#8D76A5" StrokeThickness="1.2"
+                      Data="M0.5,0.5 H14.5 V14.5 H0.5 Z M2.5,11 L5.5,7 L8.5,9.5 L12.5,4" />
+                <TextBlock Grid.Column="1" Classes="label" Text="Nhật ký" />
+                <Border Grid.Column="2" Classes="count"><TextBlock x:Name="CategoryLogCount" Text="0" /></Border>
+              </Grid>
+            </Border>
+          </StackPanel>
+          <StackPanel Grid.Row="2">
+            <Button Click="OpenFolder_Click" Background="#EBE0F4" Foreground="#6B4CA4" Padding="10,8" Margin="0,0,0,10" HorizontalAlignment="Stretch"
+                    ToolTip.Tip="Mở thư mục lưu trữ ~/minecraft_cookie_manager">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="📁" FontSize="12" Margin="0,0,7,0" />
+                <TextBlock Text="Thư mục lưu trữ" FontSize="11" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="AuthorButton" Click="OpenAuthor_Click" Background="#FFFFFF" BorderBrush="#E4D7EF" Padding="10,12"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip.Tip="Một chút về GauCandy ♡">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Ellipse Width="34" Height="34" Margin="0,0,9,0">
+                  <Ellipse.Fill><ImageBrush Source="/Assets/github-avatar.png" Stretch="UniformToFill" /></Ellipse.Fill>
+                </Ellipse>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="GauCandy" FontSize="12" FontWeight="SemiBold" Foreground="#59416F" />
+                  <TextBlock Text="made with a little ♡" FontSize="9" FontWeight="Normal" Foreground="#A18BB1" Margin="0,3,0,0" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="✧" FontSize="18" FontWeight="Normal" Foreground="#BEA0D2" VerticalAlignment="Center" />
+              </Grid>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Column="1" RowDefinitions="*,Auto">
+        <!-- VIEW 1: ACCOUNTS -->
+        <Grid x:Name="CookieView" RowDefinitions="Auto,*">
+          <Border Background="#FFFFFF" BorderBrush="#EAE0F2" BorderThickness="0,0,0,1" Padding="18,12">
+            <StackPanel>
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="TÀI KHOẢN" FontSize="15" FontWeight="Bold" Foreground="#3E2E55" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                  <Border Background="#E6DAF2" CornerRadius="8" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="AccountsCountText" Text="0" FontSize="10" FontWeight="Bold" Foreground="#7756A8" />
+                  </Border>
+                </StackPanel>
+                <TextBox x:Name="SearchBox" Grid.Column="2" Width="210" Margin="12,0,8,0" VerticalAlignment="Center" Classes="input" Padding="11,6"
+                         PlaceholderText="Tìm tên hoặc tag…" TextChanged="Search_TextChanged" ToolTip.Tip="Tìm theo tên người chơi hoặc tag" />
+                <Border x:Name="ProxyPoolBadge" Grid.Column="3" Background="#F1EAF7" CornerRadius="8" Padding="10,6" Margin="0,0,8,0" VerticalAlignment="Center"
+                        Cursor="Hand" PointerPressed="ProxyBadge_Click" ToolTip.Tip="Trạng thái proxy khi lấy / làm mới token">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="ProxyPoolIcon" Text="🌐" FontSize="11" Margin="0,0,5,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ProxyPoolText" Text="IP máy" FontSize="11" FontWeight="SemiBold" Foreground="#85719B" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                  </StackPanel>
+                </Border>
+                <Button x:Name="AddAccountButton" Grid.Column="4" Classes="primary" Click="AddAccount_Click" Padding="13,7" VerticalAlignment="Center"
+                        ToolTip.Tip="Thêm tài khoản bằng đăng nhập Microsoft hoặc cookie">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="+  Thêm tài khoản" TextWrapping="NoWrap" />
+                    <Path Data="M0,0 L4,4 L8,0" Stroke="White" StrokeThickness="1.4" Margin="8,1,0,0" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <Button.ContextMenu>
+                    <ContextMenu Classes="account" Placement="BottomEdgeAlignedLeft">
+                      <MenuItem Classes="account" Header="🔑   Đăng nhập Microsoft" Click="MicrosoftLogin_Click" ToolTip.Tip="Nhập mã trên trang Microsoft — không cần cookie" />
+                      <Separator />
+                      <MenuItem Classes="account" Header="🍪   Nhập cookie…" Click="OpenCookieImport_Click" ToolTip.Tip="Dán cookie hoặc chọn file (.txt / .json / .cookies)" />
+                      <MenuItem Classes="account" Header="🔁   Nhập refresh token…" Click="OpenRefreshImport_Click" IsVisible="False" />
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                </Button>
+              </Grid>
+              <ScrollViewer MaxHeight="76" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                <WrapPanel x:Name="TagFilterPanel" Margin="0,8,0,0" IsVisible="False" />
+              </ScrollViewer>
+            </StackPanel>
+          </Border>
+
+          <Grid Grid.Row="1" x:Name="AccountWorkspace" RowDefinitions="*,0" ColumnDefinitions="320,*">
+            <!-- Left: account list -->
+            <Border Background="#F9F6FC" BorderBrush="#EAE0F2" BorderThickness="0,0,1,0">
+              <Grid RowDefinitions="Auto,*,Auto">
+                <Border x:Name="AccountsToolbar" Padding="16,9" BorderBrush="#EFE7F6" BorderThickness="0,0,0,1" IsVisible="False">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <CheckBox x:Name="SelectAllCheck" Content="Chọn tất cả" IsThreeState="True" Click="SelectAll_Click" FontSize="11.5" Foreground="#7D6B91" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock x:Name="ListCountText" FontSize="11" Foreground="#A495B5" VerticalAlignment="Center" />
+                      <Button x:Name="ClearAllAccountsButton" Content="Xóa tất cả" Click="ClearAllAccounts_Click" Background="#FCF0F5" Foreground="#B65B7A"
+                              BorderThickness="0" Padding="8,3" FontSize="10.5" Margin="6,0,0,0" ToolTip.Tip="Xóa toàn bộ tài khoản khỏi danh sách" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="10,10,10,4">
+                  <StackPanel>
+                    <StackPanel x:Name="AccountsListContainer" />
+                    <Border x:Name="EmptyAccountsPlaceholder" Background="#FFFFFF" BorderBrush="#EFE7F6" BorderThickness="1" CornerRadius="12" Padding="16,26" Margin="0,4,0,0">
+                      <StackPanel HorizontalAlignment="Center">
+                        <Image Source="/Assets/cookie.png" Width="32" Height="32" HorizontalAlignment="Center" Margin="0,0,0,10" RenderOptions.BitmapInterpolationMode="None" />
+                        <TextBlock x:Name="EmptyListTitle" Text="Chưa có tài khoản nào" FontWeight="SemiBold" Foreground="#6E5B85" HorizontalAlignment="Center" TextAlignment="Center" FontSize="12.5" />
+                        <TextBlock x:Name="EmptyListHint" Text="Bấm '+ Thêm tài khoản' ở góc trên, hoặc thả file cookie vào cửa sổ." Foreground="#A393B4" FontSize="11" TextAlignment="Center" Margin="0,6,0,0" />
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </ScrollViewer>
+                <Border x:Name="BulkActionsPanel" Grid.Row="2" Background="#FFFFFF" BorderBrush="#E4D7EF" BorderThickness="0,1,0,0" Padding="12,10,12,12" IsVisible="False">
+                  <StackPanel>
+                    <Grid Margin="2,0,0,8" ColumnDefinitions="*,Auto">
+                      <TextBlock x:Name="BulkSelectedText" Text="Đã chọn 0 tài khoản" FontSize="12" FontWeight="SemiBold" Foreground="#5E3D8E" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Content="Bỏ chọn" Click="ClearSelection_Click" Background="Transparent" Foreground="#9C85AE" Padding="6,2" FontSize="11" />
+                    </Grid>
+                    <UniformGrid Columns="3">
+                      <Button x:Name="BulkRefreshButton" Classes="primary" Content="⚡ Làm mới" Click="BulkRefresh_Click" Padding="6,7" FontSize="11" Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                              ToolTip.Tip="Làm mới token các tài khoản đã chọn — chạy song song theo số proxy" />
+                      <Button x:Name="BulkCopyButton" Content="📋 Sao chép" Click="BulkCopy_Click" Padding="6,7" FontSize="11" Margin="2,0,2,0" HorizontalAlignment="Stretch"
+                              ToolTip.Tip="Sao chép mã NFA của các tài khoản đã chọn, mỗi dòng một mã" />
+                      <Button x:Name="BulkTagButton" Content="🏷 Tag" Click="BulkTag_Click" Padding="6,7" FontSize="11" Margin="4,0,0,0" HorizontalAlignment="Stretch"
+                              ToolTip.Tip="Gắn hoặc gỡ tag cho các tài khoản đã chọn" />
+                    </UniformGrid>
+                  </StackPanel>
+                </Border>
+              </Grid>
+            </Border>
+
+            <!-- Right: detail -->
+            <ScrollViewer x:Name="AccountDetailPane" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Margin="20,16,20,16">
+                <ProgressBar x:Name="WorkProgress" Height="3" Margin="0,0,0,10" Foreground="#8864BD" Background="#EFE7F6" BorderThickness="0" IsVisible="False" />
+                <Border x:Name="DetailEmptyState" Classes="card" Padding="28,40">
+                  <StackPanel HorizontalAlignment="Center" MaxWidth="430">
+                    <Image Source="/Assets/cookie.png" Width="46" Height="46" HorizontalAlignment="Center" RenderOptions.BitmapInterpolationMode="None" />
+                    <TextBlock Text="Cho mượn tài khoản, không cần đưa mật khẩu" FontSize="17" FontWeight="Bold" Foreground="#3E2E55" TextAlignment="Center" Margin="0,16,0,0" />
+                    <TextBlock Text="Thêm tài khoản Minecraft vào app, rồi chỉ gửi mã NFA cho người mượn. Mã tự hết hạn và không đổi được mật khẩu Microsoft."
+                               FontSize="12" Foreground="#8C7D9E" TextAlignment="Center" LineHeight="19" Margin="0,8,0,22" />
+                    <Button Classes="primary" Content="🔑   Đăng nhập Microsoft" Click="MicrosoftLogin_Click" Padding="16,10" Margin="0,0,0,8" HorizontalAlignment="Stretch" />
+                    <Button Content="🍪   Nhập cookie" Click="OpenCookieImport_Click" Padding="16,10" Margin="0,0,0,8" HorizontalAlignment="Stretch" />
+                    <Button Content="🔁   Nhập refresh token" Click="OpenRefreshImport_Click" Padding="16,10" IsVisible="False" HorizontalAlignment="Stretch" />
+                  </StackPanel>
+                </Border>
+                <StackPanel x:Name="DetailContent" IsVisible="False">
+                  <Border Classes="card" Margin="0,0,0,12">
+                    <StackPanel>
+                      <Grid Margin="0,0,0,14" ColumnDefinitions="Auto,*">
+                        <Border Width="52" Height="52" Background="#EDE2F7" CornerRadius="12" Margin="0,0,13,0" ClipToBounds="True" VerticalAlignment="Top">
+                          <Grid>
+                            <TextBlock x:Name="ActiveInitialText" Text="✿" Foreground="#7A56A8" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image x:Name="ActiveAvatarImage" Width="52" Height="52" RenderOptions.BitmapInterpolationMode="None" Stretch="UniformToFill" IsVisible="False" />
+                          </Grid>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                          <WrapPanel>
+                            <TextBlock x:Name="ActiveAccountTitle" Text="Chưa chọn tài khoản" FontSize="17" FontWeight="Bold" Foreground="#332845" Margin="0,0,8,4" />
+                            <Border x:Name="ActiveStatusBadge" Background="#EDF7EE" CornerRadius="6" Padding="7,2" VerticalAlignment="Center">
+                              <TextBlock x:Name="ActiveStatusText" Text="Sẵn sàng" FontSize="10" FontWeight="Bold" Foreground="#4E8C5C" />
+                            </Border>
+                            <Button Content="Sao chép tên" Click="CopyUsername_Click" Padding="7,3" FontSize="10" Margin="6,0,0,4" />
+                          </WrapPanel>
+                          <TextBlock x:Name="ActiveAccountSubtitle" Text="" FontSize="11" Foreground="#8C7D9E" Margin="0,4,0,0" />
+                        </StackPanel>
+                      </Grid>
+                      <Button x:Name="CopyTokenButton" Classes="primary" Click="CopyToken_Click" IsEnabled="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              Padding="14,11" ToolTip.Tip="Sao chép mã NFA (Minecraft Access Token) để gửi cho người mượn">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="📋  Sao chép mã NFA" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="Ctrl+V để dán" FontSize="10" Opacity="0.8" VerticalAlignment="Center" />
+                        </Grid>
+                      </Button>
+                      <WrapPanel Margin="0,10,0,0">
+                        <Button x:Name="RefreshButton" Content="⚡ Làm mới" Click="RefreshCurrent_Click" Background="#EDE4F7" Foreground="#6F4FA6" Padding="11,7" FontSize="11"
+                                IsEnabled="False" Margin="0,0,6,6" ToolTip.Tip="Lấy mã NFA mới cho tài khoản này" />
+                        <Button x:Name="ExportCookieButton" Content="📤 Xuất cookie" Click="ExportCookie_Click" Padding="11,7" FontSize="11" IsEnabled="False" Margin="0,0,6,6" />
+                        <Button x:Name="DeleteButton" Classes="danger" Content="🗑 Xóa" Click="DeleteCurrent_Click" Padding="11,7" FontSize="11" IsEnabled="False" Margin="0,0,0,6" />
+                      </WrapPanel>
+                      <StackPanel Margin="0,12,0,0">
+                        <Grid Margin="0,0,0,12" x:Name="IdentityFields">
+                          <StackPanel>
+                            <TextBlock Text="UUID NGƯỜI CHƠI" Classes="section" />
+                            <Grid ColumnDefinitions="*,Auto">
+                              <TextBox x:Name="UuidField" Text="Sẽ hiển thị khi chọn tài khoản" Classes="readonly" />
+                              <Button Grid.Column="1" Content="Sao chép" Click="CopyUuid_Click" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="6,0,0,0"
+                                      Background="#EAE0F2" Foreground="#6C4EA3" Padding="7,3" FontSize="10" />
+                            </Grid>
+                          </StackPanel>
+                        </Grid>
+                        <Grid Margin="0,0,0,5" ColumnDefinitions="*,Auto">
+                          <TextBlock Text="MÃ NFA (MINECRAFT ACCESS TOKEN)" Classes="section" Margin="0" VerticalAlignment="Center" />
+                          <CheckBox x:Name="RevealToken" Grid.Column="1" Content="Hiện mã" HorizontalAlignment="Right" FontSize="11" Foreground="#88739E" IsEnabled="False"
+                                    IsCheckedChanged="RevealToken_Changed" />
+                        </Grid>
+                        <Grid MinHeight="44">
+                          <Border Background="#F9F7FC" CornerRadius="8" BorderBrush="#EAE2F2" BorderThickness="1" />
+                          <TextBlock x:Name="TokenPlaceholder" Text="Chưa có mã (chọn hoặc làm mới tài khoản)" Foreground="#A595B5" FontSize="11" VerticalAlignment="Center" Margin="11,0" />
+                          <TextBox x:Name="TokenPassword" Classes="readonly bare" PasswordChar="●" Padding="11,8" Foreground="#584275" FontSize="12" IsVisible="False"
+                                   IsHitTestVisible="False" Focusable="False" />
+                          <TextBox x:Name="TokenField" Classes="readonly" IsVisible="False" MinHeight="44" MaxHeight="110" TextWrapping="Wrap"
+                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                                   ToolTip.Tip="Mã dài tự xuống dòng. Cuộn trong ô để xem thêm; Ctrl+A để chọn toàn bộ." />
+                        </Grid>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                  <Grid Margin="0,0,0,4" ColumnDefinitions="*,12,*">
+                    <Border Classes="card" Padding="14">
+                      <StackPanel>
+                        <TextBlock Text="TAG PHÂN LOẠI" Classes="section" />
+                        <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                          <WrapPanel x:Name="TagChipsPanel" Margin="0,2,0,0" />
+                        </ScrollViewer>
+                        <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto">
+                          <TextBox x:Name="TagInputBox" Classes="input" Padding="9,6" FontSize="11" MaxLength="24" ToolTip.Tip="Nhập tên tag rồi nhấn Enter" KeyDown="TagInput_KeyDown" />
+                          <Button x:Name="AddTagButton" Grid.Column="1" Content="+ Tag" Click="AddTag_Click" Background="#EAE0F2" Foreground="#6C4EA3" Padding="10,6" FontSize="11" Margin="6,0,0,0" IsEnabled="False" />
+                        </Grid>
+                        <WrapPanel x:Name="TagSuggestionsPanel" Margin="0,8,0,0" IsVisible="False" />
+                      </StackPanel>
+                    </Border>
+                    <Border Grid.Column="2" Classes="card" Padding="14"
+                            ToolTip.Tip="Thống kê cookie đăng nhập Microsoft/Xbox/Minecraft. Mốc gần nhất không phải hạn chung của tài khoản; cookie có thể bị thu hồi trước hạn. Hạn token Minecraft được tính riêng.">
+                      <StackPanel>
+                        <TextBlock Text="COOKIE ĐĂNG NHẬP" Classes="section" />
+                        <TextBlock x:Name="CookieSummaryText" Text="Chưa có thông tin cookie" FontSize="12" Foreground="#806691" Margin="0,2,0,0" />
+                        <TextBlock x:Name="CookieExpiryText" Text="Chọn tài khoản để xem hạn cookie." FontSize="11" Foreground="#AA93B7" Margin="0,6,0,0" />
+                      </StackPanel>
+                    </Border>
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Grid>
+
+        <!-- VIEW 2: PROXY MANAGER -->
+        <Grid x:Name="ProxyView" IsVisible="False" RowDefinitions="Auto,*,Auto">
+          <Border Background="#FFFFFF" BorderBrush="#EAE0F2" BorderThickness="0,0,0,1" Padding="18,12">
+            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
+              <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="PROXY · LÀM MỚI ĐA LUỒNG" FontSize="15" FontWeight="Bold" Foreground="#3E2E55" Margin="0,0,8,0" />
+                  <Border Background="#E6DAF2" CornerRadius="8" Padding="6,1" VerticalAlignment="Center">
+                    <TextBlock x:Name="ProxyTotalCountText" Text="0 proxy" FontSize="10" FontWeight="Bold" Foreground="#7756A8" />
+                  </Border>
+                </StackPanel>
+                <TextBlock Text="Proxy giúp làm mới mã NFA của nhiều tài khoản nhanh hơn: mỗi proxy chạy một luồng riêng, nên app làm mới đa luồng thay vì lần lượt từng tài khoản."
+                           FontSize="11" Foreground="#7D6B91" Margin="0,3,0,0" />
+                <TextBlock x:Name="ProxyBenefitText" Text="Chưa có proxy: app dùng IP máy, làm mới từng tài khoản một." FontSize="11" FontWeight="SemiBold" Foreground="#6C4CA7" Margin="0,4,0,0" />
+                <TextBlock Text="Định dạng: host:port:user:pass (mặc định SOCKS5). Proxy HTTP thêm tiền tố http://." FontSize="10.5" Foreground="#9281A4" Margin="0,3,0,0" />
+              </StackPanel>
+              <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0">
+                <Button x:Name="OpenProxyAddButton" Classes="primary" Content="+ Thêm proxy" Click="OpenProxyAdd_Click" Margin="0,0,8,6" />
+                <Button x:Name="TestAllProxiesBtn" Classes="primary" Content="⚡ Kiểm tra tất cả" Click="TestAllProxies_Click" Padding="12,7" Margin="0,0,8,6" />
+                <Button Classes="danger" Content="🧹 Xóa proxy dead" Click="DeleteDeadProxies_Click" Padding="10,7" Margin="0,0,8,6" ToolTip.Tip="Xóa các proxy kiểm tra bị lỗi / dead" />
+                <Button Classes="danger" Content="🗑 Xóa tất cả" Click="ClearAllProxies_Click" Padding="10,7" Margin="0,0,8,6" />
+              </WrapPanel>
+            </Grid>
+          </Border>
+          <Grid Grid.Row="1" Margin="18,14,18,12" x:Name="ProxyWorkspace">
+            <Border Classes="card" Padding="14" x:Name="ProxyListCard">
+              <Grid RowDefinitions="Auto,*">
+                <Grid Margin="0,0,0,10" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="DANH SÁCH PROXY ĐÃ LƯU" Classes="section" Margin="0" />
+                  <TextBlock x:Name="ProxyLiveSummaryText" Grid.Column="1" Text="0 hoạt động" FontSize="11" Foreground="#4E8C5C" FontWeight="SemiBold" />
+                </Grid>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <StackPanel x:Name="ProxyListContainer" />
+                    <Border x:Name="EmptyProxyPlaceholder" Background="#FAF8FD" BorderBrush="#EFE7F6" BorderThickness="1" CornerRadius="12" Padding="14,32" Margin="0,10,0,0">
+                      <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="🌐" FontSize="30" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                        <TextBlock Text="Chưa có proxy — thêm để lấy token nhanh hơn" FontWeight="SemiBold" Foreground="#7D6B91" HorizontalAlignment="Center" FontSize="12" />
+                        <TextBlock Text="Bấm “Thêm proxy” để nhập thủ công hoặc dán nhanh danh sách proxy." Foreground="#A393B4" FontSize="11" TextAlignment="Center" Margin="0,5,0,0" />
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
+            </Border>
+          </Grid>
+        </Grid>
+
+        <Border x:Name="NoticeBorder" Grid.Row="1" Background="#F1EAF7" BorderBrush="#E7DDF0" BorderThickness="0,1,0,0" Padding="14,6">
+          <Grid ColumnDefinitions="Auto,*">
+            <TextBlock x:Name="NoticeIcon" Text="♡" FontSize="13" Foreground="#8565AD" Margin="0,0,7,0" VerticalAlignment="Center" />
+            <TextBlock x:Name="NoticeText" Grid.Column="1" Text="Chọn file cookie để bắt đầu. Bạn có thể xem quá trình xử lý trong mục Nhật ký." Foreground="#75618F" FontSize="11"
+                       VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          </Grid>
+        </Border>
+
+        <!-- VIEW 3: LOGS -->
+        <Grid x:Name="LogsView" IsVisible="False" Margin="20,18,20,16" RowDefinitions="Auto,Auto,*,Auto">
+          <StackPanel>
+            <TextBlock Text="Nhật ký hoạt động" FontSize="23" FontWeight="SemiBold" Foreground="#59416F" />
+            <TextBlock x:Name="LogSessionText" FontSize="11" Foreground="#A08AAF" Margin="0,6,0,13" />
+            <WrapPanel>
+              <Button x:Name="ExportLogButton" Content="↓  Xuất log báo lỗi" Click="ExportLog_Click" Background="#8664B1" Foreground="White" Padding="14,9" FontSize="12" Margin="0,0,8,8" />
+              <Button Content="Thư mục log" Click="OpenLogsFolder_Click" Padding="12,9" FontSize="12" Margin="0,0,8,8" />
+              <Button Content="Xóa phiên này" Click="ClearLog_Click" Padding="12,9" FontSize="12" Background="#FAEFF4" Foreground="#B47A91" Margin="0,0,0,8" />
+            </WrapPanel>
+          </StackPanel>
+          <Border Grid.Row="2" Background="White" BorderBrush="#EAE0F2" BorderThickness="1" CornerRadius="14" Padding="6">
+            <Grid RowDefinitions="Auto,*">
+              <Expander x:Name="ImportResultsPanel" Header="Kết quả nhập file" IsExpanded="True" IsVisible="False" Margin="10,8,10,10" Foreground="#846497" FontSize="12"
+                        HorizontalAlignment="Stretch">
+                <ScrollViewer MaxHeight="210" VerticalScrollBarVisibility="Auto">
+                  <StackPanel x:Name="ImportResultsList" Margin="0,8,0,0" />
+                </ScrollViewer>
+              </Expander>
+              <ScrollViewer x:Name="LogScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="LogEntries" />
+              </ScrollViewer>
+            </Grid>
+          </Border>
+          <TextBlock x:Name="LogStatusText" Grid.Row="3" Foreground="#A38EB3" FontSize="10" Margin="3,12,3,0"
+                     Text="Lưu tối đa 10 phiên gần nhất trên máy. Bạn có thể xuất tệp để đính kèm khi báo lỗi." />
+        </Grid>
+      </Grid>
+    </Grid>
+
+    <!-- Author card -->
+    <Grid x:Name="AuthorOverlay" Grid.RowSpan="2" ZIndex="100" Background="#66352B43" IsVisible="False" PointerPressed="AuthorBackdrop_MouseDown"
+          KeyboardNavigation.TabNavigation="Cycle">
+      <Border Width="360" Margin="20" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#FFFCFF" CornerRadius="24" BorderBrush="#E9DDF2" BorderThickness="1"
+              BoxShadow="0 8 32 0 #38362241">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <Grid Height="116">
+              <Border Background="#F1E6F9" CornerRadius="24,24,0,0" />
+              <TextBlock Text="✧" FontSize="34" Foreground="#C6A6DA" Margin="40,22,0,0" />
+              <TextBlock Text="♡" FontSize="28" Foreground="#D7A1BC" HorizontalAlignment="Right" Margin="0,45,43,0" />
+              <Ellipse Width="76" Height="76" Stroke="#FFFCFF" StrokeThickness="5" VerticalAlignment="Bottom" Margin="0,0,0,-22">
+                <Ellipse.Fill><ImageBrush Source="/Assets/github-avatar.png" Stretch="UniformToFill" /></Ellipse.Fill>
+              </Ellipse>
+              <Button x:Name="AuthorCloseButton" Content="×" Click="CloseAuthor_Click" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0" Padding="0"
+                      Width="28" Height="28" Background="#FAF5FD" Foreground="#9579AA" FontSize="19" AutomationProperties.Name="Đóng giới thiệu tác giả" />
+            </Grid>
+            <StackPanel Margin="27,34,27,24">
+              <TextBlock Text="Hi, tớ là GauCandy ✨" FontSize="21" FontWeight="SemiBold" Foreground="#59416F" TextAlignment="Center" />
+              <TextBlock Text="Một chiếc app nhỏ, được làm bằng chút tò mò và thật nhiều yêu thương." FontSize="12" Foreground="#9A85AA" TextAlignment="Center" Margin="0,10,0,14" LineHeight="20" />
+              <Border Background="#F6EEFB" CornerRadius="12" Padding="14,10" Margin="0,0,0,16" BorderBrush="#E5D3F2" BorderThickness="1">
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
+                    <TextBlock Text="👑" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <TextBlock Text="Special thanks to JerTran (Discord)" FontSize="12" FontWeight="Bold" Foreground="#6C4CA7" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <TextBlock Text="Người tiên phong tài trợ đặt nền móng cho dự án" FontSize="11" Foreground="#8A73A0" TextAlignment="Center" />
+                </StackPanel>
+              </Border>
+              <Border Background="#FFF4E5" CornerRadius="14" Padding="18,15" BorderBrush="#F5DEC0" BorderThickness="1">
+                <StackPanel>
+                  <TextBlock Text="Nếu thấy app thật tuyệt vời thì tặng tớ 1 star nhó ♡" FontSize="14" FontWeight="SemiBold" Foreground="#AE753B" TextAlignment="Center" LineHeight="22" />
+                  <Button Content="✦   Tặng tớ 1 star" Click="StarRepo_Click" Background="#E7B477" Foreground="#FFFFFF" Margin="0,13,0,0" Padding="14,10" FontSize="13" HorizontalAlignment="Stretch" />
+                </StackPanel>
+              </Border>
+              <Button Content="Ghé GitHub của tớ ↗" Click="GitHubCredit_Click" Background="Transparent" Foreground="#9A7CAE" FontSize="11" Margin="0,12,0,0" Padding="8,6" HorizontalAlignment="Center" />
+              <TextBlock x:Name="AuthorVersionText" Text="v1.0.1  ·  AGPL-3.0" FontSize="9" Foreground="#BEACC9" TextAlignment="Center" Margin="0,10,0,0" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Drag & drop hint -->
+    <Border x:Name="DropOverlay" Grid.RowSpan="2" ZIndex="90" Background="#E6F0E8F8" IsVisible="False" IsHitTestVisible="False">
+      <Border Width="420" Height="200" CornerRadius="20" Background="#FBF8FE" BorderBrush="#B697D6" BorderThickness="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Text="🍪" FontSize="46" HorizontalAlignment="Center" />
+          <TextBlock Text="Thả file cookie vào đây" FontSize="17" FontWeight="Bold" Foreground="#5E3D8E" HorizontalAlignment="Center" Margin="0,10,0,0" />
+          <TextBlock Text="Hỗ trợ .txt, .json, .cookies" FontSize="12" Foreground="#9281A4" HorizontalAlignment="Center" Margin="0,4,0,0" />
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- Import cookie / refresh token -->
+    <Grid x:Name="ImportOverlay" Classes="backdrop" ZIndex="176" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Classes="dialog" Width="470">
+        <StackPanel Margin="26,22,26,24">
+          <TextBlock x:Name="ImportTitle" Text="Nhập cookie" FontSize="22" FontWeight="SemiBold" Foreground="#59416F" />
+          <TextBlock x:Name="ImportDescription" Text="" FontSize="12" Foreground="#95819F" LineHeight="20" Margin="0,8,0,12" />
+          <TextBox x:Name="ImportInput" Classes="input" AcceptsReturn="True" TextWrapping="NoWrap" Height="130" VerticalContentAlignment="Top" FontSize="11" Padding="9,8"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+          <TextBlock x:Name="ImportWarning" Text="" FontSize="10.5" Foreground="#B47A91" Margin="0,10,0,0" />
+          <Grid Margin="0,16,0,0" ColumnDefinitions="*,8,*,8,*,8,*">
+            <Button Content="Hủy" Click="ImportCancel_Click" Background="#F0E8F7" Foreground="#85639F" Padding="8,10" HorizontalAlignment="Stretch" />
+            <Button x:Name="ImportFileButton" Grid.Column="2" Content="📄 File…" Click="ImportChooseFile_Click" Background="#EAE0F2" Foreground="#6C4EA3" Padding="8,10"
+                    HorizontalAlignment="Stretch" ToolTip.Tip="Chọn file cookie (.txt / .json / .cookies)" />
+            <Button Grid.Column="4" Content="📋 Dán" Click="ImportPaste_Click" Background="#EAE0F2" Foreground="#6C4EA3" Padding="8,10" HorizontalAlignment="Stretch" />
+            <Button Grid.Column="6" Classes="primary" Content="Nhập" Click="ImportApply_Click" Padding="8,10" HorizontalAlignment="Stretch" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Bulk tag -->
+    <Grid x:Name="TagOverlay" Classes="backdrop" ZIndex="175" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Classes="dialog" Width="410">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="26,22,26,24">
+            <TextBlock x:Name="TagOverlayTitle" Text="Gắn tag" FontSize="22" FontWeight="SemiBold" Foreground="#59416F" />
+            <TextBlock Text="Nhập tên tag (nhiều tag cách nhau bằng dấu phẩy). Tag có sẵn bấm để chọn nhanh." FontSize="12" Foreground="#95819F" LineHeight="20" Margin="0,8,0,12" />
+            <TextBox x:Name="TagOverlayInput" Classes="input" Padding="9,8" FontSize="12" KeyDown="TagOverlayInput_KeyDown" />
+            <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+              <WrapPanel x:Name="TagOverlaySuggestions" Margin="0,10,0,0" />
+            </ScrollViewer>
+            <Grid Margin="0,18,0,0" ColumnDefinitions="*,8,*,8,*">
+              <Button Content="Hủy" Click="TagOverlayCancel_Click" Background="#F0E8F7" Foreground="#85639F" Padding="10,10" HorizontalAlignment="Stretch" />
+              <Button Grid.Column="2" Content="Gỡ tag" Click="TagOverlayRemove_Click" Background="#FAEFF4" Foreground="#B47A91" Padding="10,10" HorizontalAlignment="Stretch" />
+              <Button Grid.Column="4" Classes="primary" Content="Gắn tag" Click="TagOverlayApply_Click" Padding="10,10" HorizontalAlignment="Stretch" />
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Microsoft device-code login -->
+    <Grid x:Name="LoginOverlay" Classes="backdrop" ZIndex="180" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Classes="dialog" Width="410">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="26,22,26,24">
+            <TextBlock Text="Đăng nhập Microsoft" FontSize="22" FontWeight="SemiBold" Foreground="#59416F" />
+            <TextBlock x:Name="LoginInstructionText" Text="Đang lấy mã đăng nhập…" FontSize="13" Foreground="#95819F" LineHeight="21" Margin="0,10,0,14" />
+            <Border Background="#F4ECFA" BorderBrush="#DECDEE" BorderThickness="1" CornerRadius="14" Padding="12,16">
+              <SelectableTextBlock x:Name="LoginCodeText" Text="••••••••" FontSize="30" FontWeight="Bold" Foreground="#6C4CA7" HorizontalAlignment="Center" />
+            </Border>
+            <ProgressBar IsIndeterminate="True" Height="3" Margin="0,14,0,0" Foreground="#8864BD" Background="#EFE7F6" BorderThickness="0" />
+            <TextBlock x:Name="LoginStatusText" Text="Đang chờ bạn xác nhận trên trình duyệt…" FontSize="11" Foreground="#A18AAE" Margin="0,8,0,16" />
+            <Grid ColumnDefinitions="*,8,*,8,*">
+              <Button x:Name="LoginCancelButton" Content="Hủy" Click="CancelLogin_Click" Background="#F0E8F7" Foreground="#85639F" Padding="10,10" HorizontalAlignment="Stretch" />
+              <Button x:Name="LoginCopyButton" Grid.Column="2" Content="Sao chép mã" Click="CopyLoginCode_Click" Background="#EAE0F2" Foreground="#6C4EA3" Padding="10,10" IsEnabled="False" HorizontalAlignment="Stretch" />
+              <Button x:Name="LoginOpenButton" Grid.Column="4" Classes="primary" Content="Mở trang" Click="OpenLoginPage_Click" Padding="10,10" IsEnabled="False" HorizontalAlignment="Stretch" />
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Delete confirmation -->
+    <Grid x:Name="ConfirmationOverlay" Classes="backdrop" ZIndex="200" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Classes="dialog" Width="390">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="26,22,26,24">
+            <Grid Margin="0,0,0,17">
+              <Border Width="48" Height="48" CornerRadius="15" Background="#FBEAF0" HorizontalAlignment="Left">
+                <Path Width="18" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#C47891" StrokeThickness="1.5"
+                      Data="M0,3.5 H18 M6,3.5 V0.75 H12 V3.5 M2.5,3.5 L3.5,19.25 H14.5 L15.5,3.5 M7,8 V15.5 M11,8 V15.5" />
+              </Border>
+              <Button Content="×" Click="CancelConfirmation_Click" Width="28" Height="28" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      Background="#F4EEF8" Foreground="#A28AB4" FontSize="19" AutomationProperties.Name="Đóng xác nhận" />
+            </Grid>
+            <TextBlock x:Name="ConfirmationTitle" Text="Xóa cookie này?" FontSize="22" FontWeight="SemiBold" Foreground="#59416F" />
+            <TextBlock x:Name="ConfirmationMessage" FontSize="13" Foreground="#95819F" LineHeight="22" Margin="0,11,0,23" />
+            <Grid ColumnDefinitions="*,12,*">
+              <Button x:Name="ConfirmationCancelButton" Content="Giữ lại" Click="CancelConfirmation_Click" Background="#F0E8F7" Foreground="#85639F" Padding="15,11" HorizontalAlignment="Stretch" />
+              <Button x:Name="ConfirmationDeleteButton" Grid.Column="2" Content="Xóa cookie" Click="AcceptConfirmation_Click" Background="#C77D96" Foreground="White" Padding="15,11" HorizontalAlignment="Stretch" />
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Update -->
+    <Grid x:Name="UpdateOverlay" Classes="backdrop" ZIndex="150" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Classes="dialog" Width="440" Margin="22" CornerRadius="24">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="27,24">
+            <Grid Margin="0,0,0,17">
+              <Border Width="48" Height="48" CornerRadius="15" Background="#FFF0DD" HorizontalAlignment="Left">
+                <TextBlock Text="↑" FontSize="28" FontWeight="SemiBold" Foreground="#C58848" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <TextBlock x:Name="UpdatePreviewLabel" Text="XEM THỬ" Foreground="#AE8ABA" FontWeight="SemiBold" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="False" />
+            </Grid>
+            <TextBlock Text="Một phiên bản mới đã sẵn sàng" FontSize="22" FontWeight="SemiBold" Foreground="#59416F" />
+            <TextBlock x:Name="UpdateVersionText" Foreground="#B37C40" FontSize="12" FontWeight="SemiBold" Margin="0,9,0,13" />
+            <TextBlock x:Name="UpdateDescription" FontSize="12" Foreground="#95819F" LineHeight="21" />
+            <Border Background="#F7F1FA" CornerRadius="12" Padding="15" Margin="0,17,0,15">
+              <StackPanel>
+                <TextBlock Text="CÓ GÌ MỚI?" FontSize="10" FontWeight="SemiBold" Foreground="#A38AB4" Margin="0,0,0,9" />
+                <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto">
+                  <TextBlock x:Name="UpdateNotesText" FontSize="12" Foreground="#846C97" LineHeight="20" />
+                </ScrollViewer>
+              </StackPanel>
+            </Border>
+            <ProgressBar x:Name="UpdateDownloadBar" Height="5" Minimum="0" Maximum="100" Value="0" Foreground="#D5A068" Background="#F3E6D8" BorderThickness="0" IsVisible="False" />
+            <TextBlock x:Name="UpdateDownloadText" FontSize="11" Foreground="#A18AAE" Margin="0,10,0,16" LineHeight="18" />
+            <Grid ColumnDefinitions="Auto,12,*">
+              <Button x:Name="UpdateLaterButton" Content="Để sau" Click="UpdateLater_Click" Background="#F1EAF8" Foreground="#9171A7" Padding="18,11" />
+              <Button x:Name="InstallUpdateButton" Grid.Column="2" Content="Cập nhật và mở lại" Click="InstallUpdate_Click" Background="#C9945F" Foreground="White" Padding="16,11" HorizontalAlignment="Stretch" />
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Add proxy -->
+    <Grid x:Name="ProxyAddOverlay" Classes="backdrop" ZIndex="185" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Width="440" MaxHeight="650" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="#FFFCFF" BorderBrush="#E8DCEF" BorderThickness="1" CornerRadius="16">
+        <Grid RowDefinitions="Auto,*">
+          <Border Background="Transparent" BorderBrush="#EAE0F2" BorderThickness="0,0,0,1" Padding="18,12">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="×" Click="CloseProxyAdd_Click" Width="30" Height="30" Padding="0" AutomationProperties.Name="Đóng thêm proxy" />
+              <TextBlock Text="Thêm proxy" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+          </Border>
+          <Border x:Name="ProxyInputCard" Grid.Row="1" Background="Transparent" Padding="18,12,18,18">
+            <Grid RowDefinitions="Auto,*,Auto">
+              <StackPanel Margin="0,0,0,8">
+                <UniformGrid Columns="2" Margin="0,6,0,0">
+                  <Button x:Name="ProxyManualModeButton" Content="Nhập thủ công" Background="#DCCBEF" Click="ProxyManualMode_Click" Margin="0,0,4,0" Padding="6,8" HorizontalAlignment="Stretch" />
+                  <Button x:Name="ProxyBulkModeButton" Content="Nhập nhanh" Click="ProxyBulkMode_Click" Padding="6,8" HorizontalAlignment="Stretch" />
+                </UniformGrid>
+              </StackPanel>
+              <ScrollViewer x:Name="ProxyManualForm" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,4,0,0">
+                  <TextBlock Text="Loại proxy" Margin="0,0,0,6" />
+                  <WrapPanel Margin="0,0,0,12">
+                    <RadioButton x:Name="ProxySocks5" Content="SOCKS5" GroupName="ProxyProtocol" IsChecked="True" Margin="0,0,12,6" />
+                    <RadioButton x:Name="ProxyHttp" Content="HTTP" GroupName="ProxyProtocol" Margin="0,0,12,6" />
+                    <RadioButton x:Name="ProxyHttps" Content="HTTPS" GroupName="ProxyProtocol" Margin="0,0,0,6" />
+                  </WrapPanel>
+                  <TextBlock Text="Địa chỉ IP hoặc tên miền" Margin="0,0,0,5" />
+                  <TextBox x:Name="ProxyHostInput" Classes="input" AutomationProperties.Name="Địa chỉ proxy" />
+                  <TextBlock Text="Ví dụ: 127.0.0.1 hoặc proxy.example.com" FontSize="10" Foreground="#8C7D9E" Margin="0,4,0,12" />
+                  <TextBlock Text="Cổng" Margin="0,0,0,5" />
+                  <TextBox x:Name="ProxyPortInput" Classes="input" MaxLength="5" AutomationProperties.Name="Cổng proxy" />
+                  <TextBlock Text="Nhập cổng do nhà cung cấp proxy cung cấp." FontSize="10" Foreground="#8C7D9E" Margin="0,4,0,12" />
+                  <TextBlock Text="Tên đăng nhập (nếu có)" Margin="0,0,0,5" />
+                  <TextBox x:Name="ProxyUserInput" Classes="input" AutomationProperties.Name="Tên đăng nhập proxy" Margin="0,0,0,12" />
+                  <TextBlock Text="Mật khẩu (nếu có)" Margin="0,0,0,5" />
+                  <TextBox x:Name="ProxyPasswordInput" Classes="input" PasswordChar="●" AutomationProperties.Name="Mật khẩu proxy" />
+                  <TextBlock Text="Không yêu cầu xác thực? Để trống tên đăng nhập và mật khẩu." FontSize="10" Foreground="#8C7D9E" Margin="0,6,0,10" />
+                  <Button Classes="primary" Content="+ Lưu proxy" Click="AddManualProxy_Click" Margin="0,0,0,8" HorizontalAlignment="Stretch" />
+                </StackPanel>
+              </ScrollViewer>
+              <DockPanel x:Name="ProxyBulkInput" Grid.Row="1" IsVisible="False">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                  <TextBlock Text="Mỗi dòng một proxy. Thay địa chỉ, cổng và thông tin đăng nhập bằng dữ liệu của bạn." Foreground="#59416F" FontSize="12" Margin="0,0,0,6" />
+                  <Border Background="#F4EEF9" CornerRadius="8" Padding="10,8">
+                    <StackPanel>
+                      <TextBlock Text="SOCKS5: proxy.example.com:1080" FontSize="11" />
+                      <TextBlock Text="Có mật khẩu: proxy.example.com:1080:user:pass" FontSize="11" />
+                      <TextBlock Text="HTTP: http://user:pass@proxy.example.com:8080" FontSize="11" />
+                      <TextBlock Text="Với HTTP hoặc HTTPS không cần đăng nhập, bỏ phần user:pass@. Dùng https:// nếu proxy yêu cầu HTTPS." Foreground="#59416F" FontSize="11" Margin="0,5,0,0" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+                <TextBox x:Name="ProxyInputText" Classes="readonly" IsReadOnly="False" AcceptsReturn="True" TextWrapping="NoWrap" VerticalContentAlignment="Top" Padding="10" FontSize="11"
+                         AutomationProperties.Name="Danh sách proxy, mỗi dòng một proxy"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+              </DockPanel>
+              <UniformGrid x:Name="ProxyBulkActions" Grid.Row="2" Columns="2" Margin="0,10,0,0" IsVisible="False">
+                <Button Content="📋 Dán Clipboard" Click="PasteProxies_Click" Padding="8,8" Margin="0,0,4,0" FontSize="11" HorizontalAlignment="Stretch" />
+                <Button Classes="primary" Content="+ Lưu Proxy" Click="AddProxies_Click" Padding="8,8" Margin="4,0,0,0" FontSize="11" HorizontalAlignment="Stretch" />
+              </UniformGrid>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

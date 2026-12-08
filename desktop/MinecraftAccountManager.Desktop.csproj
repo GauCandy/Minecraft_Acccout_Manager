@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>../src/Assets/app.ico</ApplicationIcon>
+    <Version>1.0.5</Version>
+    <AssemblyName>MinecraftAccountManager</AssemblyName>
+    <Product>Minecraft Account Manager</Product>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <AvaloniaResource Include="../src/Assets/cookie.png" Link="Assets/cookie.png" />
+    <AvaloniaResource Include="../src/Assets/github-avatar.png" Link="Assets/github-avatar.png" />
+    <AvaloniaResource Include="../src/Assets/app.ico" Link="Assets/app.ico" />
+    <AvaloniaResource Include="../src/Assets/NotoEmoji.ttf" Link="Assets/Fonts/NotoEmoji.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../src/AppUpdater.cs" Link="Core/AppUpdater.cs" />
+    <Compile Include="../src/CookieStore.cs" Link="Core/CookieStore.cs" />
+    <Compile Include="../src/ProxyStore.cs" Link="Core/ProxyStore.cs" />
+    <Compile Include="../src/SessionService.cs" Link="Core/SessionService.cs" />
+    <Compile Include="../src/MicrosoftAuthService.cs" Link="Core/MicrosoftAuthService.cs" />
+    <Compile Include="../src/SessionActivityLog.cs" Link="Core/SessionActivityLog.cs" />
+    <Compile Include="../src/CookieExpiryInfo.cs" Link="Core/CookieExpiryInfo.cs" />
+    <Content Include="../DIEU-KHOAN-SU-DUNG.md" Link="DIEU-KHOAN-SU-DUNG.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../src/Assets/NotoEmoji-OFL.txt" Link="NotoEmoji-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

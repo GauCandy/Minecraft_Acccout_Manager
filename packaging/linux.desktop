@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Minecraft Account Manager
+Comment=Manage Minecraft accounts, cookies, NFA tokens and proxies
+Exec=/opt/minecraft-account-manager/MinecraftAccountManager %f
+Icon=minecraft-account-manager
+Terminal=false
+Categories=Utility;Game;
+StartupNotify=true
+StartupWMClass=MinecraftAccountManager

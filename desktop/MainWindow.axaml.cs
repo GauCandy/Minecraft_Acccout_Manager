@@ -5,20 +5,30 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using Microsoft.Win32;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Chrome;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 
 namespace MinecraftSessionTool;
 
+// Avalonia port of src/MainWindow.xaml.cs so Windows and Linux share one identical interface.
 public partial class MainWindow : Window
 {
+    private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
+    private static readonly HttpClient AvatarClient = CreateAvatarClient();
+    private static readonly Dictionary<string, Task<Bitmap?>> AvatarCache = new();
+    private LinuxRelease? linuxRelease;
     private static readonly string CurrentVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "1.0.1";
     private string? updateUrl;
     private bool isUpdatePreview;
@@ -49,26 +59,30 @@ public partial class MainWindow : Window
     private bool closeAfterCancellation;
     private TaskCompletionSource<bool>? pendingConfirmation;
 
-    public MainWindow(string? initialFile = null) : this(initialFile, null) { }
+    public MainWindow() : this(null, null, true) { }
 
-    internal MainWindow(string? initialFile, SessionActivityLog? injectedLog)
+    internal MainWindow(string? initialFile, SessionActivityLog? injectedLog = null, bool checkForUpdates = true)
     {
         activityLog = injectedLog ?? new SessionActivityLog();
         InitializeComponent();
         TitleVersionText.Text = "v" + CurrentVersion;
         AuthorVersionText.Text = $"v{CurrentVersion}  ·  AGPL-3.0";
-        var workArea = SystemParameters.WorkArea;
-        MinWidth = Math.Min(MinWidth, Math.Max(320, workArea.Width - 24));
-        MinHeight = Math.Min(MinHeight, Math.Max(320, workArea.Height - 24));
-        Width = Math.Min(Width, workArea.Width - 24);
-        Height = Math.Min(Height, workArea.Height - 24);
+        if (Screens.Primary is { } screen)
+        {
+            var workArea = screen.WorkingArea.Size.ToSize(screen.Scaling);
+            MinWidth = Math.Min(MinWidth, Math.Max(320, workArea.Width - 24));
+            MinHeight = Math.Min(MinHeight, Math.Max(320, workArea.Height - 24));
+            Width = Math.Min(Width, workArea.Width - 24);
+            Height = Math.Min(Height, workArea.Height - 24);
+        }
+        WireWindowEvents();
         foreach (var entry in activityLog.Entries) AppendLogEntry(entry);
         AddLog(ActivityEvent.AppStarted);
 
         bool initialLoaded = false;
         Loaded += async (_, _) =>
         {
-            _ = CheckForUpdatesAsync();
+            if (checkForUpdates) _ = CheckForUpdatesAsync();
             if (StartupUpdateMessage != null) ShowNotice(StartupUpdateMessage);
             ReloadAccountsList();
             ReloadProxyList();
@@ -91,7 +105,77 @@ public partial class MainWindow : Window
         };
     }
 
-    private static SolidColorBrush Brush(string color) => new((Color)ColorConverter.ConvertFromString(color));
+    private static IBrush Brush(string color) => SolidColorBrush.Parse(color);
+
+    private void WireWindowEvents()
+    {
+        // The title bar is ours on every OS: drag it like a native one, keep its buttons clickable.
+        WindowDecorationProperties.SetElementRole(TitleBar, WindowDecorationsElementRole.TitleBar);
+        WindowDecorationProperties.SetElementRole(CaptionButtons, WindowDecorationsElementRole.User);
+        WindowDecorationProperties.SetElementRole(UpdateBadge, WindowDecorationsElementRole.User);
+        WindowDecorationProperties.SetElementRole(VersionEggTarget, WindowDecorationsElementRole.User);
+        VersionEggTarget.PointerPressed += VersionEgg_Click;
+        // If a platform refuses client-side decorations (e.g. some X11 window managers, WSLg), bring
+        // the native frame back; otherwise BorderOnly would leave no way to move or close the window.
+        void SyncChrome()
+        {
+            bool extended = IsExtendedIntoWindowDecorations;
+            CaptionButtons.IsVisible = extended;
+            if (!extended && WindowDecorations != WindowDecorations.Full) WindowDecorations = WindowDecorations.Full;
+        }
+        PropertyChanged += (_, e) => { if (e.Property == IsExtendedIntoWindowDecorationsProperty) SyncChrome(); };
+        Opened += (_, _) => SyncChrome();
+
+        Closing += Window_Closing;
+        LayoutRoot.SizeChanged += LayoutRoot_SizeChanged;
+        AddHandler(KeyDownEvent, Window_PreviewKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(DragDrop.DragOverEvent, Window_DragOver);
+        AddHandler(DragDrop.DragLeaveEvent, Window_DragLeave);
+        AddHandler(DragDrop.DropEvent, Window_Drop);
+    }
+
+    private static HttpClient CreateAvatarClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("MinecraftAccountManager/1.0");
+        return client;
+    }
+
+    // Avalonia has no URL image source; fetch avatars once and reuse them.
+    private static Task<Bitmap?> LoadAvatarAsync(string id, int size)
+    {
+        var url = $"https://mc-heads.net/avatar/{Uri.EscapeDataString(id)}/{size}";
+        lock (AvatarCache)
+        {
+            if (AvatarCache.TryGetValue(url, out var cached)) return cached;
+            var task = FetchAvatarAsync(url);
+            AvatarCache[url] = task;
+            // Failed downloads are forgotten so the next render can retry.
+            _ = task.ContinueWith(done =>
+            {
+                if (done.Result != null) return;
+                lock (AvatarCache)
+                    if (AvatarCache.TryGetValue(url, out var current) && current == done) AvatarCache.Remove(url);
+            }, TaskScheduler.Default);
+            return task;
+        }
+    }
+
+    private static async Task<Bitmap?> FetchAvatarAsync(string url)
+    {
+        try
+        {
+            var bytes = await AvatarClient.GetByteArrayAsync(url);
+            using var stream = new MemoryStream(bytes);
+            return new Bitmap(stream);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void OpenExternal(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
 
     #region Update Checker
     private async Task CheckForUpdatesAsync()
@@ -101,41 +185,58 @@ public partial class MainWindow : Window
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             var release = await AppUpdater.CheckAsync(CurrentVersion, timeout.Token);
             if (release == null) return;
+            if (OperatingSystem.IsLinux())
+            {
+                // A failed .deb lookup must not hide the badge; the dialog then offers the release page.
+                try { linuxRelease = await CheckLinuxReleaseAsync(timeout.Token); }
+                catch (Exception ex) { linuxRelease = null; LogError(ActivityEvent.UpdateFailed, ex); }
+            }
             availableRelease = release;
             latestAvailableVersion = release.Tag;
             updateUrl = release.PageUrl;
             if (!isUpdatePreview)
             {
                 UpdateBadgeText.Text = $"Cập nhật v{release.Tag}";
-                UpdateBadge.Visibility = Visibility.Visible;
+                UpdateBadge.IsVisible = true;
                 AddLog(ActivityEvent.UpdateAvailable);
             }
         }
         catch (Exception ex) { LogError(ActivityEvent.UpdateFailed, ex); }
     }
 
+    // Linux installs from the release's .deb asset; Windows keeps the self-replacing updater.
+    private static async Task<LinuxRelease?> CheckLinuxReleaseAsync(CancellationToken token)
+    {
+        using var client = AppUpdater.CreateClient();
+        var json = await client.GetStringAsync("https://api.github.com/repos/GauCandy/Minecraft_Acccout_Manager/releases/latest", token);
+        return LinuxPackageUpdater.Parse(json, Version.Parse(CurrentVersion));
+    }
+
+    private bool HasInstaller => OperatingSystem.IsLinux() ? linuxRelease != null : availableRelease?.Asset != null;
+    private long InstallerSize => OperatingSystem.IsLinux() ? linuxRelease?.Size ?? 0 : availableRelease?.Asset?.Size ?? 0;
+
     private void UpdateBadge_Click(object sender, RoutedEventArgs e)
     {
         if (!isUpdatePreview && availableRelease == null) return;
         var sample = NextPreviewVersion();
         UpdateVersionText.Text = $"v{CurrentVersion}  →  v{(isUpdatePreview ? sample : availableRelease!.Tag)}";
-        UpdatePreviewLabel.Visibility = isUpdatePreview ? Visibility.Visible : Visibility.Collapsed;
+        UpdatePreviewLabel.IsVisible = isUpdatePreview;
         UpdateDescription.Text = isUpdatePreview
             ? "Đây là bản xem thử. Bạn có thể chạy mô phỏng để xem tiến trình; app không tải hay thay file thật."
             : "App sẽ tải bản mới, tự thay phiên bản hiện tại và mở lại. Cookie và proxy đã lưu của bạn được giữ nguyên.";
         UpdateNotesText.Text = isUpdatePreview
             ? "• Giao diện thông báo mới, rõ ràng hơn\n• Tải và cài bản mới ngay trong ứng dụng\n• Đây là nội dung minh họa, không phải bản phát hành thật."
             : string.IsNullOrWhiteSpace(availableRelease!.Notes) ? "Tác giả chưa thêm ghi chú cho bản phát hành này." : availableRelease.Notes;
-        UpdateDownloadBar.Visibility = Visibility.Collapsed;
+        UpdateDownloadBar.IsVisible = false;
         UpdateDownloadBar.Value = 0;
         UpdateDownloadText.Text = isUpdatePreview ? "Xem trước toàn bộ thao tác mà không khởi động lại app."
-            : availableRelease!.Asset is { } asset ? $"Dung lượng tải: {asset.Size / 1048576d:0.#} MB. App mở lại khi cập nhật xong."
+            : HasInstaller ? $"Dung lượng tải: {InstallerSize / 1048576d:0.#} MB." + (OperatingSystem.IsLinux() ? " Bộ cài .deb sẽ mở sau khi kiểm tra SHA256." : " App mở lại khi cập nhật xong.")
             : "Bản này chưa có gói cập nhật tự động phù hợp. Bạn có thể mở trang GitHub để tải thủ công.";
-        InstallUpdateButton.Content = isUpdatePreview ? "Chạy thử cập nhật" : availableRelease!.Asset == null ? "Mở trang tải về" : "Cập nhật và mở lại";
+        InstallUpdateButton.Content = isUpdatePreview ? "Chạy thử cập nhật" : !HasInstaller ? "Mở trang tải về" : OperatingSystem.IsLinux() ? "Tải bộ cài" : "Cập nhật và mở lại";
         InstallUpdateButton.IsEnabled = true;
         UpdateLaterButton.Content = "Để sau";
         UpdateLaterButton.IsEnabled = true;
-        UpdateOverlay.Visibility = Visibility.Visible;
+        UpdateOverlay.IsVisible = true;
         InstallUpdateButton.Focus();
     }
 
@@ -148,7 +249,7 @@ public partial class MainWindow : Window
     private void UpdateLater_Click(object sender, RoutedEventArgs e)
     {
         if (updateInProgress) { updateCancellation?.Cancel(); return; }
-        UpdateOverlay.Visibility = Visibility.Collapsed;
+        UpdateOverlay.IsVisible = false;
         UpdateBadge.Focus();
     }
 
@@ -160,9 +261,9 @@ public partial class MainWindow : Window
             UpdateDownloadText.Text = "App đang xử lý cookie hoặc proxy. Bạn chờ thao tác đó xong rồi cập nhật nhé.";
             return;
         }
-        if (!isUpdatePreview && availableRelease?.Asset == null)
+        if (!isUpdatePreview && !HasInstaller)
         {
-            try { Process.Start(new ProcessStartInfo(availableRelease?.PageUrl ?? AppUpdater.ReleasesUrl) { UseShellExecute = true }); }
+            try { OpenExternal(availableRelease?.PageUrl ?? AppUpdater.ReleasesUrl); }
             catch { UpdateDownloadText.Text = "Chưa mở được trình duyệt. Bạn có thể ghé GitHub của dự án để tải bản mới."; }
             return;
         }
@@ -173,7 +274,7 @@ public partial class MainWindow : Window
         updateCancellation = source;
         InstallUpdateButton.IsEnabled = false;
         UpdateLaterButton.Content = "Dừng tải";
-        UpdateDownloadBar.Visibility = Visibility.Visible;
+        UpdateDownloadBar.IsVisible = true;
         UpdateDownloadBar.Value = 0;
         string? workDirectory = null;
         try
@@ -192,6 +293,17 @@ public partial class MainWindow : Window
                 return;
             }
             AddLog(ActivityEvent.UpdateDownloadStarted);
+            if (OperatingSystem.IsLinux())
+            {
+                UpdateDownloadBar.IsIndeterminate = true;
+                using var client = AppUpdater.CreateClient();
+                var package = await LinuxPackageUpdater.DownloadAsync(linuxRelease!, client,
+                    new Progress<string>(message => { if (updateInProgress && !source.IsCancellationRequested) UpdateDownloadText.Text = message; }), source.Token);
+                AddLog(ActivityEvent.UpdateDownloadFinished, ActivityLevel.Success);
+                OpenExternal(package);
+                UpdateDownloadText.Text = "Đã kiểm tra SHA256 và mở bộ cài. Cài xong, đóng và mở lại app nhé.";
+                return;
+            }
             workDirectory = AppUpdater.CreateWorkDirectory();
             var progress = new Progress<UpdateDownloadProgress>(value =>
             {
@@ -206,7 +318,7 @@ public partial class MainWindow : Window
             UpdateLaterButton.IsEnabled = false;
             await AppUpdater.StartInstallerAsync(workDirectory, downloaded, release!, source.Token);
             updaterRestarting = true;
-            Application.Current.Shutdown();
+            (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
         }
         catch (OperationCanceledException)
         {
@@ -225,6 +337,7 @@ public partial class MainWindow : Window
         {
             updateInProgress = false;
             updateCancellation = null;
+            UpdateDownloadBar.IsIndeterminate = false;
             InstallUpdateButton.IsEnabled = true;
             UpdateLaterButton.IsEnabled = true;
             UpdateLaterButton.Content = "Đóng";
@@ -234,19 +347,19 @@ public partial class MainWindow : Window
     }
     #endregion
     #region Navigation (Categories)
-    private void NavCookie_Click(object sender, MouseButtonEventArgs e) => SwitchCategory(isCookie: true);
+    private void NavCookie_Click(object sender, PointerPressedEventArgs e) => SwitchCategory(isCookie: true);
 
-    private void NavProxy_Click(object sender, MouseButtonEventArgs e) => SwitchCategory(isCookie: false);
+    private void NavProxy_Click(object sender, PointerPressedEventArgs e) => SwitchCategory(isCookie: false);
 
-    private void NavLogs_Click(object sender, MouseButtonEventArgs e) => SwitchCategory(2);
+    private void NavLogs_Click(object sender, PointerPressedEventArgs e) => SwitchCategory(2);
 
     private void SwitchCategory(bool isCookie) => SwitchCategory(isCookie ? 0 : 1);
 
     private void SwitchCategory(int category)
     {
-        CookieView.Visibility = category == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ProxyView.Visibility = category == 1 ? Visibility.Visible : Visibility.Collapsed;
-        LogsView.Visibility = category == 2 ? Visibility.Visible : Visibility.Collapsed;
+        CookieView.IsVisible = category == 0;
+        ProxyView.IsVisible = category == 1;
+        LogsView.IsVisible = category == 2;
         SetNavState(NavCookieBtn, category == 0);
         SetNavState(NavProxyBtn, category == 1);
         SetNavState(NavLogsBtn, category == 2);
@@ -254,20 +367,17 @@ public partial class MainWindow : Window
         if (category == 2) RefreshLogMetadata();
     }
 
-    private void SetNavState(Border border, bool selected)
+    // Used by --smoke-ui screenshots only.
+    internal void ShowPreview(int category, string? overlay)
     {
-        border.Background = Brush(selected ? "#EDE2F6" : "Transparent");
-        border.BorderBrush = Brush(selected ? "#C9B3E4" : "Transparent");
-        if (border.Child is Grid grid)
-        {
-            var label = grid.Children.OfType<TextBlock>().FirstOrDefault(t => Grid.GetColumn(t) == 1);
-            if (label != null)
-            {
-                label.Foreground = Brush(selected ? "#5E3D8E" : "#7D6B92");
-                label.FontWeight = selected ? FontWeights.Bold : FontWeights.SemiBold;
-            }
-        }
+        SwitchCategory(category);
+        foreach (var name in new[] { "ImportOverlay", "AuthorOverlay", "ProxyAddOverlay" })
+            if (this.FindControl<Control>(name) is { } control) control.IsVisible = name == overlay;
+        if (overlay == "ImportOverlay") ShowImport(ImportMode.Cookie);
     }
+
+    // Colours live in the "nav"/"selected" styles of MainWindow.axaml.
+    private static void SetNavState(Border border, bool selected) => border.Classes.Set("selected", selected);
     #endregion
 
     #region Account Storage & List Rendering
@@ -286,7 +396,7 @@ public partial class MainWindow : Window
         AccountsListContainer.Children.Clear();
 
         bool filtering = !string.IsNullOrWhiteSpace(searchTerm) || tagFilter != null;
-        EmptyAccountsPlaceholder.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyAccountsPlaceholder.IsVisible = visible.Count == 0;
         if (accounts.Count == 0)
         {
             EmptyListTitle.Text = "Chưa có tài khoản nào";
@@ -341,7 +451,7 @@ public partial class MainWindow : Window
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(10, 10, 10, 10),
             Margin = new Thickness(0, 0, 0, 8),
-            Cursor = Cursors.Hand,
+            Cursor = HandCursor,
             Tag = acc
         };
 
@@ -355,7 +465,7 @@ public partial class MainWindow : Window
             IsChecked = selectedIds.Contains(acc.Id),
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 1, 4, 0),
-            ToolTip = "Chọn tài khoản này"
+            [ToolTip.TipProperty] = "Chọn tài khoản này"
         };
         selectBox.Click += (_, _) =>
         {
@@ -377,7 +487,7 @@ public partial class MainWindow : Window
             ClipToBounds = true
         };
 
-        var avatarGrid = new Grid { Clip = new RectangleGeometry(new Rect(0, 0, 36, 36), 8, 8) };
+        var avatarGrid = new Grid();
         var fallbackIcon = new TextBlock
         {
             Text = "👤",
@@ -391,33 +501,18 @@ public partial class MainWindow : Window
         string skinId = !string.IsNullOrWhiteSpace(acc.Uuid) ? acc.Uuid : acc.Username;
         if (!string.IsNullOrWhiteSpace(skinId))
         {
-            try
+            var avatarImg = new Image { Width = 36, Height = 36, Stretch = Stretch.UniformToFill, IsVisible = false };
+            RenderOptions.SetBitmapInterpolationMode(avatarImg, BitmapInterpolationMode.None);
+            avatarGrid.Children.Add(avatarImg);
+            _ = ShowAvatarAsync();
+            async Task ShowAvatarAsync()
             {
-                var bi = new BitmapImage();
-                bi.BeginInit();
-                bi.UriSource = new Uri($"https://mc-heads.net/avatar/{Uri.EscapeDataString(skinId)}/32");
-                bi.DecodePixelWidth = 32;
-                bi.DecodePixelHeight = 32;
-                bi.CacheOption = BitmapCacheOption.OnLoad;
-                bi.EndInit();
-
-                var avatarImg = new Image
-                {
-                    Width = 36,
-                    Height = 36,
-                    Stretch = Stretch.UniformToFill,
-                    Source = bi
-                };
-                RenderOptions.SetBitmapScalingMode(avatarImg, BitmapScalingMode.NearestNeighbor);
-
-                bi.DownloadFailed += (_, _) =>
-                {
-                    avatarImg.Visibility = Visibility.Collapsed;
-                };
-
-                avatarGrid.Children.Add(avatarImg);
+                var bitmap = await LoadAvatarAsync(skinId, 32);
+                if (bitmap == null) return;
+                avatarImg.Source = bitmap;
+                avatarImg.IsVisible = true;
+                fallbackIcon.IsVisible = false;
             }
-            catch { }
         }
 
         avatarBorder.Child = avatarGrid;
@@ -453,7 +548,7 @@ public partial class MainWindow : Window
         {
             Text = string.IsNullOrWhiteSpace(acc.Username) ? "(Chưa có tên)" : acc.Username,
             FontSize = 13,
-            FontWeight = FontWeights.Bold,
+            FontWeight = FontWeight.Bold,
             Foreground = Brush("#332A42"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextWrapping = TextWrapping.NoWrap,
@@ -473,7 +568,7 @@ public partial class MainWindow : Window
         {
             Text = acc.Status,
             FontSize = 9,
-            FontWeight = FontWeights.SemiBold,
+            FontWeight = FontWeight.SemiBold,
             Foreground = Brush(acc.StatusColor)
         };
         statusBadge.Child = statusText;
@@ -483,7 +578,7 @@ public partial class MainWindow : Window
         statusRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         statusBadge.HorizontalAlignment = HorizontalAlignment.Left;
         statusBadge.Margin = new Thickness(0);
-        statusBadge.ToolTip = $"Cập nhật: {acc.LastRefreshedText}";
+        ToolTip.SetTip(statusBadge, $"Cập nhật: {acc.LastRefreshedText}");
         statusRow.Children.Add(statusBadge);
         info.Children.Add(statusRow);
 
@@ -492,7 +587,7 @@ public partial class MainWindow : Window
             var proxyPill = new TextBlock
             {
                 Text = $"🌐 {ProxyStore.GetDisplayAddress(acc.LastProxyUsed)}",
-                ToolTip = $"Proxy đã dùng: {ProxyStore.GetDisplayAddress(acc.LastProxyUsed)}",
+                [ToolTip.TipProperty] = $"Proxy đã dùng: {ProxyStore.GetDisplayAddress(acc.LastProxyUsed)}",
                 TextWrapping = TextWrapping.NoWrap,
                 FontSize = 9.5,
                 Foreground = Brush("#7C5CB7"),
@@ -523,7 +618,7 @@ public partial class MainWindow : Window
                 Margin = new Thickness(4, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Left,
-                ToolTip = string.Join(", ", acc.Tags)
+                [ToolTip.TipProperty] = string.Join(", ", acc.Tags)
             };
             Grid.SetColumn(tagBadge, 1);
             statusRow.Children.Add(tagBadge);
@@ -533,13 +628,13 @@ public partial class MainWindow : Window
 
         card.Child = grid;
 
-        card.MouseLeftButtonDown += (_, _) => SelectAccount(acc);
+        card.PointerPressed += (_, _) => SelectAccount(acc);
 
-        card.MouseEnter += (_, _) =>
+        card.PointerEntered += (_, _) =>
         {
             if (currentAccount?.Id != acc.Id) card.Background = Brush("#FAF6FD");
         };
-        card.MouseLeave += (_, _) =>
+        card.PointerExited += (_, _) =>
         {
             if (currentAccount?.Id != acc.Id) card.Background = Brush("#FFFFFF");
         };
@@ -568,24 +663,24 @@ public partial class MainWindow : Window
         }
 
         // Trạng thái trống bên phải khi chưa chọn tài khoản nào.
-        DetailEmptyState.Visibility = acc == null ? Visibility.Visible : Visibility.Collapsed;
-        DetailContent.Visibility = acc == null ? Visibility.Collapsed : Visibility.Visible;
+        DetailEmptyState.IsVisible = acc == null;
+        DetailContent.IsVisible = !(acc == null);
 
         if (acc == null)
         {
             currentSession = null;
             ActiveInitialText.Text = "✿";
-            ActiveInitialText.Visibility = Visibility.Visible;
-            ActiveAvatarImage.Visibility = Visibility.Collapsed;
+            ActiveInitialText.IsVisible = true;
+            ActiveAvatarImage.IsVisible = false;
             ActiveAvatarImage.Source = null;
             ActiveAccountTitle.Text = "Chưa chọn tài khoản";
             ActiveAccountSubtitle.Text = "Chọn tài khoản bên trái hoặc nhập cookie mới";
 
             UuidField.Text = "Chưa có";
-            TokenPassword.Password = "";
+            TokenPassword.Text = "";
             TokenField.Clear();
-            TokenPlaceholder.Visibility = Visibility.Visible;
-            TokenPassword.Visibility = TokenField.Visibility = Visibility.Collapsed;
+            TokenPlaceholder.IsVisible = true;
+            TokenPassword.IsVisible = TokenField.IsVisible = false;
             RevealToken.IsChecked = false;
             RevealToken.IsEnabled = false;
             RefreshButton.IsEnabled = false;
@@ -606,62 +701,34 @@ public partial class MainWindow : Window
 
         // Cập nhật Avatar skin 64px trong chi tiết tài khoản
         string skinIdentifier = !string.IsNullOrWhiteSpace(acc.Uuid) ? acc.Uuid : acc.Username;
-        if (!string.IsNullOrWhiteSpace(skinIdentifier))
+        ActiveAvatarImage.IsVisible = false;
+        ActiveAvatarImage.Source = null;
+        ActiveInitialText.IsVisible = true;
+        ActiveInitialText.Text = acc.InitialLetter;
+        if (!string.IsNullOrWhiteSpace(skinIdentifier)) _ = ShowActiveAvatarAsync();
+        async Task ShowActiveAvatarAsync()
         {
-            try
-            {
-                var bi = new BitmapImage();
-                bi.BeginInit();
-                bi.UriSource = new Uri($"https://mc-heads.net/avatar/{Uri.EscapeDataString(skinIdentifier)}/64");
-                bi.DecodePixelWidth = 64;
-                bi.DecodePixelHeight = 64;
-                bi.CacheOption = BitmapCacheOption.OnLoad;
-                bi.EndInit();
-
-                bi.DownloadCompleted += (_, _) =>
-                {
-                    ActiveAvatarImage.Visibility = Visibility.Visible;
-                    ActiveInitialText.Visibility = Visibility.Collapsed;
-                };
-                bi.DownloadFailed += (_, _) =>
-                {
-                    ActiveAvatarImage.Visibility = Visibility.Collapsed;
-                    ActiveInitialText.Visibility = Visibility.Visible;
-                    ActiveInitialText.Text = acc.InitialLetter;
-                };
-
-                ActiveAvatarImage.Source = bi;
-                ActiveAvatarImage.Visibility = Visibility.Visible;
-                ActiveInitialText.Visibility = Visibility.Collapsed;
-            }
-            catch
-            {
-                ActiveAvatarImage.Visibility = Visibility.Collapsed;
-                ActiveInitialText.Visibility = Visibility.Visible;
-                ActiveInitialText.Text = acc.InitialLetter;
-            }
-        }
-        else
-        {
-            ActiveAvatarImage.Visibility = Visibility.Collapsed;
-            ActiveInitialText.Visibility = Visibility.Visible;
-            ActiveInitialText.Text = acc.InitialLetter;
+            var bitmap = await LoadAvatarAsync(skinIdentifier, 64);
+            if (bitmap == null || currentAccount?.Id != acc.Id) return;
+            ActiveAvatarImage.Source = bitmap;
+            ActiveAvatarImage.IsVisible = true;
+            ActiveInitialText.IsVisible = false;
         }
 
         string token = acc.AccessToken ?? "";
-        TokenPassword.Password = token;
+        TokenPassword.Text = token;
         TokenField.Text = token;
 
         bool hasToken = !string.IsNullOrEmpty(token);
-        TokenPlaceholder.Visibility = hasToken ? Visibility.Collapsed : Visibility.Visible;
-        TokenPassword.Visibility = hasToken && RevealToken.IsChecked != true ? Visibility.Visible : Visibility.Collapsed;
-        TokenField.Visibility = hasToken && RevealToken.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        TokenPlaceholder.IsVisible = !(hasToken);
+        TokenPassword.IsVisible = hasToken && RevealToken.IsChecked != true;
+        TokenField.IsVisible = hasToken && RevealToken.IsChecked == true;
 
         RevealToken.IsEnabled = hasToken;
         CopyTokenButton.IsEnabled = hasToken;
         bool canExportCookie = !string.IsNullOrEmpty(acc.RawCookies) && string.IsNullOrEmpty(acc.RefreshToken);
         ExportCookieButton.IsEnabled = canExportCookie;
-        ExportCookieButton.Visibility = canExportCookie ? Visibility.Visible : Visibility.Collapsed;
+        ExportCookieButton.IsVisible = canExportCookie;
         RefreshButton.IsEnabled = !busy && acc.CanRefresh;
         DeleteButton.IsEnabled = !busy;
 
@@ -678,26 +745,154 @@ public partial class MainWindow : Window
         if (busy || importingFiles) return;
         var files = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (files.Length == 0) return;
+
         importingFiles = true;
         ImportResultsList.Children.Clear();
-        ImportResultsPanel.Visibility = Visibility.Visible;
-        int passed = 0, failed = 0;
+        ImportResultsPanel.IsVisible = true;
+
+        using var source = new CancellationTokenSource();
+        cancellation = source;
+        SetBusy(true);
+
+        var proxyAddresses = ProxyStore.GetCandidates()
+            .Select(p => p.Address)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var availableProxies = new System.Collections.Concurrent.ConcurrentQueue<string>(proxyAddresses);
+        int maxConcurrency = Math.Min(files.Length, Math.Max(1, proxyAddresses.Length));
+        using var semaphore = new SemaphoreSlim(maxConcurrency, maxConcurrency);
+
+        int completed = 0, passed = 0, failed = 0;
+        SetStatus($"Đang xử lý ({maxConcurrency} luồng)", "#F0E9F8", "#8868AA");
+        ShowNotice($"[0/{files.Length}] Đang bắt đầu nhập {files.Length} file ({maxConcurrency} luồng)...");
+
         try
         {
-            for (int index = 0; index < files.Length; index++)
+            var tasks = files.Select(async filePath =>
             {
-                if (closeAfterCancellation) break;
-                batchProgressPrefix = files.Length > 1 ? $"[{index + 1}/{files.Length}] " : null;
-                ShowNotice($"{batchProgressPrefix}Đang nhập file…");
-                bool success = await ImportFileAsync(files[index]);
-                if (success) passed++; else failed++;
-                AddImportResult(Path.GetFileName(files[index]), success, success ? "Đã thêm tài khoản" : NoticeText.Text);
-            }
+                try
+                {
+                    await semaphore.WaitAsync(source.Token);
+                }
+                catch (OperationCanceledException) when (source.IsCancellationRequested)
+                {
+                    return;
+                }
+                try
+                {
+                    if (closeAfterCancellation || source.IsCancellationRequested) return;
+
+                    string fileName = Path.GetFileName(filePath);
+                    if (!File.Exists(filePath))
+                    {
+                        Interlocked.Increment(ref failed);
+                        int done = Interlocked.Increment(ref completed);
+                        await Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            AddLog(ActivityEvent.FileReadFailed, ActivityLevel.Warning, ActivityFailure.FileAccess);
+                            AddImportResult(fileName, false, "Không tìm thấy file trên máy.");
+                            ShowNotice($"[{done}/{files.Length}] Đang xử lý...");
+                        });
+                        return;
+                    }
+
+                    string text = await File.ReadAllTextAsync(filePath, source.Token);
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        Interlocked.Increment(ref failed);
+                        int done = Interlocked.Increment(ref completed);
+                        await Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            AddLog(ActivityEvent.InputRejected, ActivityLevel.Warning, ActivityFailure.InvalidInput);
+                            AddImportResult(fileName, false, "Nội dung cookie trống.");
+                            ShowNotice($"[{done}/{files.Length}] Đang xử lý...");
+                        });
+                        return;
+                    }
+
+                    string? proxyAddr = null;
+                    SessionResult? result = null;
+                    int maxProxyAttempts = proxyAddresses.Length > 1 ? 3 : 1;
+                    for (int pAttempt = 0; pAttempt < maxProxyAttempts; pAttempt++)
+                    {
+                        // The file concurrency gate guarantees one available lease per active request.
+                        bool leased = availableProxies.TryDequeue(out proxyAddr);
+                        if (proxyAddresses.Length > 0 && !leased)
+                            throw new InvalidOperationException("Không có proxy rảnh.");
+                        var progress = new Progress<string>(message =>
+                        {
+                            if (source.IsCancellationRequested) return;
+                            _ = Dispatcher.UIThread.InvokeAsync(() =>
+                            {
+                                LogProgress(message);
+                                if (message.Contains("429", StringComparison.Ordinal) || message.Contains("rate limit", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    ShowNotice($"[{completed}/{files.Length}] {fileName}: {message}", error: true);
+                                }
+                            });
+                        });
+
+                        try
+                        {
+                            result = await SessionService.CreateFromTextAsync(text, progress, source.Token, proxyAddr);
+                            break;
+                        }
+                        catch (Exception pEx) when (!source.IsCancellationRequested && proxyAddr != null && pAttempt + 1 < maxProxyAttempts && (pEx is HttpRequestException || pEx is TaskCanceledException))
+                        {
+                            _ = Dispatcher.UIThread.InvokeAsync(() => ShowNotice($"[{completed}/{files.Length}] {fileName}: Proxy lỗi, đang đổi proxy thử lại ({pAttempt + 2}/{maxProxyAttempts})..."));
+                        }
+                        finally
+                        {
+                            if (leased) availableProxies.Enqueue(proxyAddr!);
+                        }
+                    }
+                    if (result == null) throw new InvalidOperationException("Không thể xử lý tài khoản.");
+                    Interlocked.Increment(ref passed);
+                    int okDone = Interlocked.Increment(ref completed);
+
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        var saved = CookieStore.Upsert(result.Username, result.FormattedUuid, text, result.AccessToken, fileName, proxyAddr);
+                        ReloadAccountsList(saved.Id);
+                        AddLog(ActivityEvent.CookieSaved, ActivityLevel.Success);
+                        AddImportResult(fileName, true, $"Đã thêm tài khoản {result.Username}");
+                        ShowNotice($"[{okDone}/{files.Length}] Đã thêm {result.Username}...", success: true);
+                    });
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    Interlocked.Increment(ref failed);
+                    int errDone = Interlocked.Increment(ref completed);
+                    string reason = ex.Message;
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        LogError(ActivityEvent.ProcessingFailed, ex);
+                        AddImportResult(Path.GetFileName(filePath), false, reason);
+                        ShowNotice($"[{errDone}/{files.Length}] {Path.GetFileName(filePath)}: {reason}", error: true);
+                    });
+                }
+                finally
+                {
+                    semaphore.Release();
+                }
+            });
+
+            await Task.WhenAll(tasks);
+
             if (!closeAfterCancellation)
+            {
+                SetStatus(failed == 0 ? "Thành công" : "Hoàn tất", failed == 0 ? "#EDF4E8" : "#FCF0F5", failed == 0 ? "#6E8A61" : "#B46C89");
                 ShowNotice($"Đã nhập {passed}/{files.Length} file" + (failed > 0 ? $" · {failed} file chưa thành công. Xem Nhật ký để biết thêm." : "."), error: failed > 0, success: failed == 0);
+            }
         }
         finally
         {
+            if (ReferenceEquals(cancellation, source)) cancellation = null;
+            SetBusy(false);
+            batchProgressPrefix = null;
             importingFiles = false;
             if (failed > 0 && !closeAfterCancellation) SwitchCategory(2);
         }
@@ -706,7 +901,7 @@ public partial class MainWindow : Window
     private void AddImportResult(string fileName, bool success, string reason)
     {
         var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = (success ? "✓  " : "✕  ") + fileName, FontWeight = FontWeights.SemiBold, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Brush(success ? "#789567" : "#B46C89") });
+        text.Children.Add(new TextBlock { Text = (success ? "✓  " : "✕  ") + fileName, FontWeight = FontWeight.SemiBold, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Brush(success ? "#789567" : "#B46C89") });
         text.Children.Add(new TextBlock { Text = reason, FontSize = 11, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#A18AAF"), Margin = new Thickness(17, 5, 0, 0) });
         ImportResultsList.Children.Add(new Border { Child = text, Background = Brush(success ? "#F3F7EF" : "#FCF0F5"), CornerRadius = new CornerRadius(9), Padding = new Thickness(11, 9, 11, 9), Margin = new Thickness(0, 0, 0, 7) });
     }
@@ -847,7 +1042,7 @@ public partial class MainWindow : Window
             AddLog(ActivityEvent.SessionRefreshed, ActivityLevel.Success, durationMs: operationTimer.ElapsedMilliseconds);
             SetStatus("Hoạt động", "#EDF4E8", "#6E8A61");
 
-            if (TryCopy(result.AccessToken))
+            if (await TryCopyAsync(result.AccessToken))
                 ShowNotice("Đã làm mới phiên và sao chép token.", success: true);
             else
                 ShowNotice("Đã làm mới phiên.", success: true);
@@ -921,17 +1116,16 @@ public partial class MainWindow : Window
     {
         var visible = VisibleAccounts();
         int selectedVisible = visible.Count(a => selectedIds.Contains(a.Id));
-        AccountsToolbar.Visibility = accounts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AccountsToolbar.IsVisible = accounts.Count > 0;
         SelectAllCheck.IsChecked = visible.Count > 0 && selectedVisible == visible.Count ? true : selectedVisible == 0 ? false : null;
         ListCountText.Text = $"{visible.Count} tài khoản";
         BulkSelectedText.Text = $"Đã chọn {selectedIds.Count} tài khoản";
-        BulkActionsPanel.Visibility = selectedIds.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BulkActionsPanel.IsVisible = selectedIds.Count > 0;
     }
 
     private void Search_TextChanged(object sender, TextChangedEventArgs e)
     {
         searchTerm = SearchBox.Text ?? "";
-        SearchPlaceholder.Visibility = string.IsNullOrEmpty(searchTerm) ? Visibility.Visible : Visibility.Collapsed;
         ReloadAccountsList(currentAccount?.Id);
     }
 
@@ -946,15 +1140,10 @@ public partial class MainWindow : Window
 
     private void AddAccount_Click(object sender, RoutedEventArgs e)
     {
-        if (AddAccountButton.ContextMenu is { } menu)
-        {
-            menu.PlacementTarget = AddAccountButton;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-            menu.IsOpen = true;
-        }
+        AddAccountButton.ContextMenu?.Open(AddAccountButton);
     }
 
-    private void ProxyBadge_Click(object sender, MouseButtonEventArgs e) => SwitchCategory(1);
+    private void ProxyBadge_Click(object sender, PointerPressedEventArgs e) => SwitchCategory(1);
 
     private void SelectAll_Click(object sender, RoutedEventArgs e)
     {
@@ -975,15 +1164,15 @@ public partial class MainWindow : Window
         TagFilterPanel.Children.Clear();
         var counts = accounts.SelectMany(a => a.Tags ?? new()).GroupBy(t => t, StringComparer.OrdinalIgnoreCase)
             .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
-        TagFilterPanel.Visibility = counts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TagFilterPanel.IsVisible = counts.Count > 0;
         if (counts.Count == 0) return;
 
         void Add(string label, string? value, bool active)
         {
             var chip = MakeChip(label, active ? "#8864BD" : "#EFE7F6", active ? "#FFFFFF" : "#6C4CA7", 10.5);
-            chip.Cursor = Cursors.Hand;
+            chip.Cursor = HandCursor;
             chip.Margin = new Thickness(0, 0, 5, 5);
-            chip.MouseLeftButtonDown += (_, _) =>
+            chip.PointerPressed += (_, _) =>
             {
                 tagFilter = active ? null : value;
                 ReloadAccountsList(currentAccount?.Id);
@@ -999,11 +1188,11 @@ public partial class MainWindow : Window
     private Border MakeChip(string text, string background, string foreground, double fontSize = 9.5, Action? onRemove = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(new TextBlock { Text = text, FontSize = fontSize, FontWeight = FontWeights.SemiBold, Foreground = Brush(foreground), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = text, FontSize = fontSize, FontWeight = FontWeight.SemiBold, Foreground = Brush(foreground), VerticalAlignment = VerticalAlignment.Center });
         if (onRemove != null)
         {
-            var x = new TextBlock { Text = "×", FontSize = fontSize + 2, Foreground = Brush(foreground), Margin = new Thickness(6, -1, 0, 0), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Gỡ tag" };
-            x.MouseLeftButtonDown += (_, e) => { e.Handled = true; onRemove(); };
+            var x = new TextBlock { Text = "×", FontSize = fontSize + 2, Foreground = Brush(foreground), Margin = new Thickness(6, -1, 0, 0), Cursor = HandCursor, VerticalAlignment = VerticalAlignment.Center, [ToolTip.TipProperty] = "Gỡ tag" };
+            x.PointerPressed += (_, e) => { e.Handled = true; onRemove(); };
             row.Children.Add(x);
         }
         return new Border { Background = Brush(background), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 3, 8, 3), Child = row };
@@ -1012,10 +1201,30 @@ public partial class MainWindow : Window
     private void RenderTagChips()
     {
         TagChipsPanel.Children.Clear();
+        TagSuggestionsPanel.Children.Clear();
+        TagSuggestionsPanel.IsVisible = false;
         AddTagButton.IsEnabled = currentAccount != null;
         TagInputBox.IsEnabled = currentAccount != null;
         if (currentAccount == null) return;
         var acc = currentAccount;
+        var existing = new HashSet<string>(acc.Tags ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        var suggestions = CookieStore.LoadAll()
+            .SelectMany(a => a.Tags ?? Enumerable.Empty<string>())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(t => !existing.Contains(t))
+            .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (suggestions.Count > 0)
+        {
+            TagSuggestionsPanel.IsVisible = true;
+            TagSuggestionsPanel.Children.Add(new TextBlock { Text = "Đề xuất:", FontSize = 10.5, Foreground = Brush("#9A84AD"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 4) });
+            foreach (string sug in suggestions)
+            {
+                var btn = new Button { Content = "+ " + sug, FontSize = 10.5, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 5, 4), Background = Brush("#F3EEF9"), Foreground = Brush("#6C4CA7"), BorderThickness = new Thickness(0), Cursor = HandCursor };
+                btn.Click += (_, _) => { CookieStore.UpdateTags(new[] { acc.Id }, new[] { sug }, Array.Empty<string>()); ReloadAccountsList(acc.Id); };
+                TagSuggestionsPanel.Children.Add(btn);
+            }
+        }
         if (acc.Tags == null || acc.Tags.Count == 0)
         {
             TagChipsPanel.Children.Add(new TextBlock { Text = "Chưa có tag nào.", FontSize = 11, Foreground = Brush("#AA93B7") });
@@ -1030,6 +1239,19 @@ public partial class MainWindow : Window
             });
             chip.Margin = new Thickness(0, 0, 5, 5);
             TagChipsPanel.Children.Add(chip);
+        }
+    }
+
+    private async void ClearAllAccounts_Click(object sender, RoutedEventArgs e)
+    {
+        var accounts = CookieStore.LoadAll();
+        if (busy || importingFiles || accounts.Count == 0) return;
+        if (await ConfirmDeletionAsync("Xóa tất cả tài khoản?", $"Toàn bộ {accounts.Count} tài khoản sẽ bị xóa khỏi danh sách. Thao tác này không thể hoàn tác.", "Xóa tất cả"))
+        {
+            foreach (var acc in accounts) CookieStore.Delete(acc.Id);
+            selectedIds.Clear();
+            ReloadAccountsList(null);
+            ShowNotice("Đã xóa toàn bộ tài khoản.", success: true);
         }
     }
 
@@ -1061,9 +1283,9 @@ public partial class MainWindow : Window
                      .OrderBy(t => t, StringComparer.CurrentCultureIgnoreCase))
         {
             var chip = MakeChip("🏷 " + tag, "#EFE7F6", "#6C4CA7", 10.5);
-            chip.Cursor = Cursors.Hand;
+            chip.Cursor = HandCursor;
             chip.Margin = new Thickness(0, 0, 5, 5);
-            chip.MouseLeftButtonDown += (_, _) =>
+            chip.PointerPressed += (_, _) =>
             {
                 var current = TagOverlayInput.Text.Split(',', ';').Select(CookieStore.NormalizeTag).OfType<string>().ToList();
                 if (!current.Contains(tag, StringComparer.OrdinalIgnoreCase)) current.Add(tag);
@@ -1072,7 +1294,7 @@ public partial class MainWindow : Window
             };
             TagOverlaySuggestions.Children.Add(chip);
         }
-        TagOverlay.Visibility = Visibility.Visible;
+        TagOverlay.IsVisible = true;
         TagOverlayInput.Focus();
     }
 
@@ -1082,14 +1304,14 @@ public partial class MainWindow : Window
         if (tags.Count == 0) { ShowNotice("Hãy nhập ít nhất một tag.", error: true); return; }
         if (add) CookieStore.UpdateTags(tagOverlayTargets, tags, Array.Empty<string>());
         else CookieStore.UpdateTags(tagOverlayTargets, Array.Empty<string>(), tags);
-        TagOverlay.Visibility = Visibility.Collapsed;
+        TagOverlay.IsVisible = false;
         ReloadAccountsList(currentAccount?.Id);
         ShowNotice($"Đã {(add ? "gắn" : "gỡ")} tag cho {tagOverlayTargets.Count} tài khoản.", success: true);
     }
 
     private void TagOverlayApply_Click(object sender, RoutedEventArgs e) => ApplyTagOverlay(true);
     private void TagOverlayRemove_Click(object sender, RoutedEventArgs e) => ApplyTagOverlay(false);
-    private void TagOverlayCancel_Click(object sender, RoutedEventArgs e) => TagOverlay.Visibility = Visibility.Collapsed;
+    private void TagOverlayCancel_Click(object sender, RoutedEventArgs e) => TagOverlay.IsVisible = false;
     private void TagOverlayInput_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
@@ -1097,7 +1319,7 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void BulkCopy_Click(object sender, RoutedEventArgs e)
+    private async void BulkCopy_Click(object sender, RoutedEventArgs e)
     {
         if (busy || selectedIds.Count == 0) return;
         var tokens = accounts.Where(a => selectedIds.Contains(a.Id) && !string.IsNullOrEmpty(a.AccessToken))
@@ -1107,7 +1329,7 @@ public partial class MainWindow : Window
             ShowNotice("Các tài khoản đã chọn chưa có token. Hãy làm mới token trước.", error: true);
             return;
         }
-        bool copied = TryCopy(string.Join(Environment.NewLine, tokens));
+        bool copied = await TryCopyAsync(string.Join(Environment.NewLine, tokens));
         AddLog(copied ? ActivityEvent.TokenCopied : ActivityEvent.ClipboardFailed, copied ? ActivityLevel.Success : ActivityLevel.Warning, itemCount: tokens.Count);
         int missing = selectedIds.Count - tokens.Count;
         ShowNotice(copied
@@ -1205,6 +1427,7 @@ public partial class MainWindow : Window
     private void OpenCookieImport_Click(object sender, RoutedEventArgs e) => ShowImport(ImportMode.Cookie);
     private void OpenRefreshImport_Click(object sender, RoutedEventArgs e) => ShowImport(ImportMode.RefreshToken);
 
+
     private void ShowImport(ImportMode mode)
     {
         if (busy || importingFiles) return;
@@ -1217,23 +1440,23 @@ public partial class MainWindow : Window
         ImportWarning.Text = cookie
             ? "Cookie là thông tin nhạy cảm: người giữ nó có thể lấy mã NFA mới bất cứ lúc nào. Chỉ nhập cookie của tài khoản bạn có quyền dùng."
             : "Refresh token là thông tin nhạy cảm: người giữ nó có thể lấy mã NFA mới bất cứ lúc nào. Chỉ nhập token của tài khoản bạn có quyền dùng.";
-        ImportFileButton.Visibility = cookie ? Visibility.Visible : Visibility.Collapsed;
+        ImportFileButton.IsVisible = cookie;
         ImportInput.Clear();
-        ImportOverlay.Visibility = Visibility.Visible;
+        ImportOverlay.IsVisible = true;
         ImportInput.Focus();
     }
 
     private void ImportCancel_Click(object sender, RoutedEventArgs e)
     {
         ImportInput.Clear();
-        ImportOverlay.Visibility = Visibility.Collapsed;
+        ImportOverlay.IsVisible = false;
     }
 
-    private void ImportPaste_Click(object sender, RoutedEventArgs e)
+    private async void ImportPaste_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            if (Clipboard.ContainsText()) ImportInput.Text = Clipboard.GetText();
+            if (Clipboard != null && await Clipboard.TryGetTextAsync() is { } text) ImportInput.Text = text;
         }
         catch { ShowNotice("Clipboard đang bận.", error: true); }
     }
@@ -1243,7 +1466,7 @@ public partial class MainWindow : Window
         string text = ImportInput.Text;
         var mode = importMode;
         ImportInput.Clear();
-        ImportOverlay.Visibility = Visibility.Collapsed;
+        ImportOverlay.IsVisible = false;
         if (string.IsNullOrWhiteSpace(text))
         {
             AddLog(ActivityEvent.InputRejected, ActivityLevel.Warning, ActivityFailure.InvalidInput);
@@ -1276,7 +1499,7 @@ public partial class MainWindow : Window
     private async void ImportChooseFile_Click(object sender, RoutedEventArgs e)
     {
         ImportInput.Clear();
-        ImportOverlay.Visibility = Visibility.Collapsed;
+        ImportOverlay.IsVisible = false;
         ChooseFile_Click(sender, e);
         await Task.CompletedTask;
     }
@@ -1352,7 +1575,7 @@ public partial class MainWindow : Window
         LoginInstructionText.Text = "Đang lấy mã đăng nhập…";
         LoginStatusText.Text = "Đang kết nối Microsoft…";
         LoginCopyButton.IsEnabled = LoginOpenButton.IsEnabled = false;
-        LoginOverlay.Visibility = Visibility.Visible;
+        LoginOverlay.IsVisible = true;
 
         var progress = new Progress<string>(message =>
         {
@@ -1378,7 +1601,7 @@ public partial class MainWindow : Window
             LoginInstructionText.Text = "Mở trang Microsoft, nhập mã bên dưới và đăng nhập bằng tài khoản Minecraft của bạn.";
             LoginStatusText.Text = "Đang chờ bạn xác nhận trên trình duyệt…";
             LoginCopyButton.IsEnabled = LoginOpenButton.IsEnabled = true;
-            TryCopy(info.UserCode);
+            await TryCopyAsync(info.UserCode);
             OpenLoginPage();
 
             var tokens = await MicrosoftAuthService.WaitForLoginAsync(info, proxyAddr, source.Token);
@@ -1394,7 +1617,7 @@ public partial class MainWindow : Window
 
             AddLog(ActivityEvent.CookieSaved, ActivityLevel.Success, durationMs: operationTimer.ElapsedMilliseconds);
             SetStatus("Thành công", "#EDF4E8", "#6E8A61");
-            ShowNotice(TryCopy(s.AccessToken) ? "Đã thêm tài khoản và sao chép token." : "Đã thêm tài khoản.", success: true);
+            ShowNotice(await TryCopyAsync(s.AccessToken) ? "Đã thêm tài khoản và sao chép token." : "Đã thêm tài khoản.", success: true);
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested)
         {
@@ -1417,7 +1640,7 @@ public partial class MainWindow : Window
         finally
         {
             loginCode = null;
-            LoginOverlay.Visibility = Visibility.Collapsed;
+            LoginOverlay.IsVisible = false;
             cancellation = null;
             SetBusy(false);
             if (closeAfterCancellation) Close();
@@ -1433,9 +1656,9 @@ public partial class MainWindow : Window
 
     private void OpenLoginPage_Click(object sender, RoutedEventArgs e) => OpenLoginPage();
 
-    private void CopyLoginCode_Click(object sender, RoutedEventArgs e)
+    private async void CopyLoginCode_Click(object sender, RoutedEventArgs e)
     {
-        if (loginCode != null && TryCopy(loginCode.UserCode)) LoginStatusText.Text = "Đã sao chép mã. Đang chờ bạn xác nhận…";
+        if (loginCode != null && await TryCopyAsync(loginCode.UserCode)) LoginStatusText.Text = "Đã sao chép mã. Đang chờ bạn xác nhận…";
     }
 
     private void CancelLogin_Click(object sender, RoutedEventArgs e) => cancellation?.Cancel();
@@ -1459,41 +1682,68 @@ public partial class MainWindow : Window
     #endregion
 
     #region Drop & File Dialog & Paste
-    private void Window_DragOver(object sender, DragEventArgs e)
+    private static string[] DroppedFiles(DragEventArgs e) =>
+        e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
+
+    private void Window_DragOver(object? sender, DragEventArgs e)
     {
-        bool canDrop = !busy && !importingFiles && e.Data.GetDataPresent(DataFormats.FileDrop)
-            && e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0 && files.All(File.Exists);
-        e.Effects = canDrop ? DragDropEffects.Copy : DragDropEffects.None;
-        DropOverlay.Visibility = canDrop ? Visibility.Visible : Visibility.Collapsed;
+        var files = DroppedFiles(e);
+        bool canDrop = !busy && !importingFiles && files.Length > 0 && files.All(File.Exists);
+        e.DragEffects = canDrop ? DragDropEffects.Copy : DragDropEffects.None;
+        DropOverlay.IsVisible = canDrop;
         e.Handled = true;
     }
 
-    private void Window_DragLeave(object sender, DragEventArgs e) => DropOverlay.Visibility = Visibility.Collapsed;
+    private void Window_DragLeave(object? sender, DragEventArgs e) => DropOverlay.IsVisible = false;
 
-    private async void Window_Drop(object sender, DragEventArgs e)
+    private async void Window_Drop(object? sender, DragEventArgs e)
     {
-        DropOverlay.Visibility = Visibility.Collapsed;
-        if (!busy && !importingFiles && e.Data.GetData(DataFormats.FileDrop) is string[] files)
+        DropOverlay.IsVisible = false;
+        var files = DroppedFiles(e);
+        e.Handled = true;
+        if (!busy && !importingFiles && files.Length > 0)
         {
             await ImportFilesAsync(files);
         }
-        e.Handled = true;
     }
+
+    private static readonly FilePickerFileType[] CookieFileTypes =
+    [
+        new("File Cookie (*.txt;*.json;*.cookies)") { Patterns = ["*.txt", "*.json", "*.cookies"] },
+        new("Cookie Netscape (*.txt)") { Patterns = ["*.txt"] },
+        new("Cookie JSON (*.json)") { Patterns = ["*.json"] },
+        new("Tất cả file (*.*)") { Patterns = ["*"] }
+    ];
 
     private async void ChooseFile_Click(object sender, RoutedEventArgs e)
     {
         if (busy || importingFiles) return;
-        var dialog = new OpenFileDialog
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Chọn file cookie Minecraft",
-            Filter = "File Cookie (*.txt;*.json;*.cookies)|*.txt;*.json;*.cookies|Cookie Netscape (*.txt)|*.txt|Cookie JSON (*.json)|*.json|Tất cả file (*.*)|*.*",
-            CheckFileExists = true,
-            Multiselect = true
-        };
-        if (dialog.ShowDialog(this) == true)
+            FileTypeFilter = CookieFileTypes,
+            AllowMultiple = true
+        });
+        var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray();
+        if (paths.Length > 0) await ImportFilesAsync(paths);
+    }
+
+    private Task<IStorageFile?> PickSaveFileAsync(string title, string suggestedName, params FilePickerFileType[] types) =>
+        StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            await ImportFilesAsync(dialog.FileNames);
-        }
+            Title = title,
+            SuggestedFileName = suggestedName,
+            FileTypeChoices = types,
+            ShowOverwritePrompt = true
+        });
+
+    // Writes through the storage API so portal/sandboxed files (no local path on Linux) still work.
+    private static async Task WriteTextAsync(IStorageFile file, string text)
+    {
+        await using var stream = await file.OpenWriteAsync();
+        stream.SetLength(0);
+        await using var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false));
+        await writer.WriteAsync(text);
     }
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
@@ -1508,20 +1758,29 @@ public partial class MainWindow : Window
     {
         if (currentAccount == null) return;
         bool isRevealed = RevealToken.IsChecked == true;
-        TokenField.Visibility = isRevealed ? Visibility.Visible : Visibility.Collapsed;
-        TokenPassword.Visibility = isRevealed ? Visibility.Collapsed : Visibility.Visible;
+        TokenField.IsVisible = isRevealed;
+        TokenPassword.IsVisible = !(isRevealed);
     }
 
-    private static bool TryCopy(string text)
+    // Avalonia's clipboard is async; report the real outcome so notices and logs stay truthful.
+    private async Task<bool> TryCopyAsync(string text)
     {
-        try { Clipboard.SetText(text); return true; }
-        catch (ExternalException) { return false; }
+        if (Clipboard == null) return false;
+        try
+        {
+            await Clipboard.SetTextAsync(text);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
-    private void CopyToken_Click(object sender, RoutedEventArgs e)
+    private async void CopyToken_Click(object sender, RoutedEventArgs e)
     {
         if (currentAccount?.AccessToken == null) return;
-        bool copied = TryCopy(currentAccount.AccessToken);
+        bool copied = await TryCopyAsync(currentAccount.AccessToken);
         AddLog(copied ? ActivityEvent.TokenCopied : ActivityEvent.ClipboardFailed, copied ? ActivityLevel.Success : ActivityLevel.Warning);
         ShowNotice(copied ? "Đã sao chép token." : "Clipboard đang bận. Bạn thử lại nhé.", success: copied);
     }
@@ -1570,7 +1829,7 @@ public partial class MainWindow : Window
         return System.Text.Json.JsonSerializer.Serialize(list, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
-    private void ExportCookie_Click(object sender, RoutedEventArgs e)
+    private async void ExportCookie_Click(object sender, RoutedEventArgs e)
     {
         if (currentAccount == null || string.IsNullOrWhiteSpace(currentAccount.RawCookies))
         {
@@ -1578,22 +1837,21 @@ public partial class MainWindow : Window
             return;
         }
 
+        var account = currentAccount;
         try
         {
-            var dialog = new SaveFileDialog
-            {
-                Title = $"Xuất file Cookie cho {currentAccount.Username}",
-                Filter = "File Cookie Netscape (*.txt)|*.txt|File Cookie JSON (*.json)|*.json|Tất cả file (*.*)|*.*",
-                FileName = $"{currentAccount.Username}_cookies.txt"
-            };
+            var file = await PickSaveFileAsync($"Xuất file Cookie cho {account.Username}", $"{account.Username}_cookies.txt",
+                new("File Cookie Netscape (*.txt)") { Patterns = ["*.txt"] },
+                new("File Cookie JSON (*.json)") { Patterns = ["*.json"] },
+                new("Tất cả file (*.*)") { Patterns = ["*"] });
 
-            if (dialog.ShowDialog(this) == true)
+            if (file != null)
             {
-                string exportContent = dialog.FileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
-                ? ConvertCookiesToJson(currentAccount.RawCookies)
-                : currentAccount.RawCookies;
-            File.WriteAllText(dialog.FileName, exportContent);
-                TryCopy(currentAccount.RawCookies);
+                string exportContent = file.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                    ? ConvertCookiesToJson(account.RawCookies)
+                    : account.RawCookies;
+                await WriteTextAsync(file, exportContent);
+                await TryCopyAsync(account.RawCookies);
                 ShowNotice("Đã xuất cookie.", success: true);
                 AddLog(ActivityEvent.CookieExported, ActivityLevel.Success);
             }
@@ -1610,7 +1868,7 @@ public partial class MainWindow : Window
         string targetUrl = "https://github.com/GauCandy/Minecraft_Acccout_Manager";
         try
         {
-            Process.Start(new ProcessStartInfo(targetUrl) { UseShellExecute = true });
+            OpenExternal(targetUrl);
             ShowNotice("Đã mở GitHub. Cảm ơn bạn đã ghé thăm ♡", success: true);
 
         }
@@ -1621,18 +1879,18 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CopyUsername_Click(object sender, RoutedEventArgs e)
+    private async void CopyUsername_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrEmpty(ActiveAccountTitle.Text) || ActiveAccountTitle.Text == "Chưa chọn tài khoản") return;
-        bool copied = TryCopy(ActiveAccountTitle.Text);
+        bool copied = await TryCopyAsync(ActiveAccountTitle.Text);
         AddLog(copied ? ActivityEvent.UsernameCopied : ActivityEvent.ClipboardFailed, copied ? ActivityLevel.Success : ActivityLevel.Warning);
         ShowNotice(copied ? "Đã sao chép tên người chơi." : "Clipboard đang bận.", success: copied);
     }
 
-    private void CopyUuid_Click(object sender, RoutedEventArgs e)
+    private async void CopyUuid_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrEmpty(UuidField.Text) || UuidField.Text.Contains("Chưa") || UuidField.Text.Contains("Sẽ hiển thị")) return;
-        bool copied = TryCopy(UuidField.Text);
+        bool copied = await TryCopyAsync(UuidField.Text);
         AddLog(copied ? ActivityEvent.UuidCopied : ActivityEvent.ClipboardFailed, copied ? ActivityLevel.Success : ActivityLevel.Warning);
         ShowNotice(copied ? "Đã sao chép UUID." : "Clipboard đang bận.", success: copied);
     }
@@ -1640,7 +1898,7 @@ public partial class MainWindow : Window
     {
         activityLog.Clear();
         ImportResultsList.Children.Clear();
-        ImportResultsPanel.Visibility = Visibility.Collapsed;
+        ImportResultsPanel.IsVisible = false;
         LogEntries.Children.Clear();
         AddLog(ActivityEvent.LogsCleared);
     }
@@ -1661,7 +1919,7 @@ public partial class MainWindow : Window
             ProxyPoolText.Text = $"{count} Proxy";
             ProxyPoolText.Foreground = Brush("#4E8C5C");
             ProxyPoolIcon.Text = "🛡️";
-            ProxyPoolBadge.ToolTip = $"{count} proxy: làm mới đa luồng, tối đa {count} tài khoản cùng lúc.";
+            ToolTip.SetTip(ProxyPoolBadge, $"{count} proxy: làm mới đa luồng, tối đa {count} tài khoản cùng lúc.");
         }
         else
         {
@@ -1669,7 +1927,7 @@ public partial class MainWindow : Window
             ProxyPoolText.Text = "IP máy";
             ProxyPoolText.Foreground = Brush("#85719B");
             ProxyPoolIcon.Text = "🌐";
-            ProxyPoolBadge.ToolTip = "Chưa có proxy: dùng IP máy, làm mới đơn luồng.";
+            ToolTip.SetTip(ProxyPoolBadge, "Chưa có proxy: dùng IP máy, làm mới đơn luồng.");
         }
     }
 
@@ -1682,7 +1940,7 @@ public partial class MainWindow : Window
         ProxyLiveSummaryText.Text = $"{activeCount} hoạt động";
         UpdateProxyPoolUI();
 
-        EmptyProxyPlaceholder.Visibility = proxies.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyProxyPlaceholder.IsVisible = proxies.Count == 0;
         ProxyListContainer.Children.Clear();
 
         foreach (var p in proxies)
@@ -1714,7 +1972,7 @@ public partial class MainWindow : Window
             Text = ProxyStore.GetDisplayAddress(proxy.Address),
             TextWrapping = TextWrapping.NoWrap,
             FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
+            FontWeight = FontWeight.SemiBold,
             Foreground = Brush("#3E354D"),
             TextTrimming = TextTrimming.CharacterEllipsis
         };
@@ -1744,7 +2002,7 @@ public partial class MainWindow : Window
         {
             Text = proxy.Status,
             FontSize = 10,
-            FontWeight = FontWeights.SemiBold,
+            FontWeight = FontWeight.SemiBold,
             Foreground = Brush(proxy.StatusColor)
         };
         statusBadge.Child = statusText;
@@ -1756,7 +2014,7 @@ public partial class MainWindow : Window
         {
             Content = "⚡ Kiểm tra",
             IsEnabled = !isTestingProxies && !checkingProxyIds.Contains(proxy.Id),
-            ToolTip = "Kiểm tra kết nối qua proxy tới Minecraft",
+            [ToolTip.TipProperty] = "Kiểm tra kết nối qua proxy tới Minecraft",
             Padding = new Thickness(7, 3, 7, 3),
             FontSize = 10,
             Margin = new Thickness(0, 0, 4, 0)
@@ -1786,7 +2044,7 @@ public partial class MainWindow : Window
             Content = "🗑",
             Padding = new Thickness(6, 3, 6, 3),
             FontSize = 10,
-            Style = (Style)FindResource("DangerButton")
+            Classes = { "danger" }
         };
         delBtn.Click += (_, _) =>
         {
@@ -1802,7 +2060,7 @@ public partial class MainWindow : Window
         grid.ColumnDefinitions[2].Width = new GridLength(0);
         Grid.SetRow(actions, 1);
         Grid.SetColumnSpan(actions, 3);
-        statusBadge.ToolTip = proxy.LastChecked.HasValue ? proxy.ErrorDescription : "Chưa kiểm tra";
+        ToolTip.SetTip(statusBadge, proxy.LastChecked.HasValue ? proxy.ErrorDescription : "Chưa kiểm tra");
         grid.Children.Add(actions);
 
         card.Child = grid;
@@ -1811,14 +2069,14 @@ public partial class MainWindow : Window
 
     private void OpenProxyAdd_Click(object sender, RoutedEventArgs e)
     {
-        ProxyAddOverlay.Visibility = Visibility.Visible;
-        if (ProxyManualForm.Visibility == Visibility.Visible) ProxyHostInput.Focus();
+        ProxyAddOverlay.IsVisible = true;
+        if (ProxyManualForm.IsVisible) ProxyHostInput.Focus();
         else ProxyInputText.Focus();
     }
 
     private void CloseProxyAdd_Click(object sender, RoutedEventArgs e)
     {
-        ProxyAddOverlay.Visibility = Visibility.Collapsed;
+        ProxyAddOverlay.IsVisible = false;
         OpenProxyAddButton.Focus();
     }
 
@@ -1826,8 +2084,8 @@ public partial class MainWindow : Window
     {
         ProxyManualModeButton.Background = new SolidColorBrush(Color.FromRgb(220, 203, 239));
         ProxyBulkModeButton.Background = new SolidColorBrush(Color.FromRgb(241, 235, 248));
-        ProxyManualForm.Visibility = Visibility.Visible;
-        ProxyBulkInput.Visibility = ProxyBulkActions.Visibility = Visibility.Collapsed;
+        ProxyManualForm.IsVisible = true;
+        ProxyBulkInput.IsVisible = ProxyBulkActions.IsVisible = false;
         ProxyHostInput.Focus();
     }
 
@@ -1835,8 +2093,8 @@ public partial class MainWindow : Window
     {
         ProxyBulkModeButton.Background = new SolidColorBrush(Color.FromRgb(220, 203, 239));
         ProxyManualModeButton.Background = new SolidColorBrush(Color.FromRgb(241, 235, 248));
-        ProxyManualForm.Visibility = Visibility.Collapsed;
-        ProxyBulkInput.Visibility = ProxyBulkActions.Visibility = Visibility.Visible;
+        ProxyManualForm.IsVisible = false;
+        ProxyBulkInput.IsVisible = ProxyBulkActions.IsVisible = true;
         ProxyInputText.Focus();
     }
 
@@ -1856,7 +2114,7 @@ public partial class MainWindow : Window
             return;
         }
         var user = ProxyUserInput.Text;
-        var password = ProxyPasswordInput.Password;
+        var password = ProxyPasswordInput.Text;
         if (user.Length == 0 && password.Length > 0)
         {
             ShowNotice("Vui lòng nhập tên đăng nhập khi dùng mật khẩu.", error: true);
@@ -1903,24 +2161,35 @@ public partial class MainWindow : Window
         ShowNotice($"Đã thêm thành công {added} proxy vào kho lưu trữ.", success: true);
     }
 
-    private void PasteProxies_Click(object sender, RoutedEventArgs e)
+    private async void PasteProxies_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            if (Clipboard.ContainsText())
+            if (Clipboard != null && await Clipboard.TryGetTextAsync() is { } text && !string.IsNullOrWhiteSpace(text))
             {
-                string text = Clipboard.GetText();
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    ProxyInputText.Text = text;
-                    ShowNotice("Đã dán danh sách từ Clipboard. Bấm '+ Lưu Proxy' để lưu.", success: true);
-                }
+                ProxyInputText.Text = text;
+                ShowNotice("Đã dán danh sách từ Clipboard. Bấm '+ Lưu Proxy' để lưu.", success: true);
             }
         }
-        catch (ExternalException)
+        catch (Exception)
         {
             ShowNotice("Clipboard đang bận. Bạn vui lòng thử lại.", error: true);
         }
+    }
+
+    private void DeleteDeadProxies_Click(object sender, RoutedEventArgs e)
+    {
+        var all = ProxyStore.LoadAll();
+        var alive = all.Where(p => p.FailureKind == ProxyCheckFailure.None).ToList();
+        int removed = all.Count - alive.Count;
+        if (removed == 0)
+        {
+            ShowNotice("Không có proxy dead nào để xóa.");
+            return;
+        }
+        ProxyStore.SaveAll(alive);
+        ReloadProxyList();
+        ShowNotice($"Đã xóa {removed} proxy dead.", success: true);
     }
 
     private async void ClearAllProxies_Click(object sender, RoutedEventArgs e)
@@ -2028,7 +2297,7 @@ public partial class MainWindow : Window
     private void SetBusy(bool value)
     {
         busy = value;
-        WorkProgress.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        WorkProgress.IsVisible = value;
         WorkProgress.IsIndeterminate = value;
         RefreshButton.IsEnabled = !value && currentAccount != null && currentAccount.CanRefresh;
         AddAccountButton.IsEnabled = !value;
@@ -2072,12 +2341,12 @@ public partial class MainWindow : Window
 
     private void AppendLogEntry(ActivityEntry entry)
     {
-        bool follow = LogScroll.ScrollableHeight - LogScroll.VerticalOffset < 20;
+        bool follow = LogScroll.ScrollBarMaximum.Y - LogScroll.Offset.Y < 20;
         var row = new Grid { Margin = new Thickness(8, 10, 8, 10) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(66) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(13) });
         row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.Children.Add(new TextBlock { Text = entry.Time.ToLocalTime().ToString("HH:mm:ss"), FontSize = 10, FontFamily = new FontFamily("Consolas"), Foreground = Brush("#B09CBE"), Margin = new Thickness(0, 2, 0, 0) });
+        row.Children.Add(new TextBlock { Text = entry.Time.ToLocalTime().ToString("HH:mm:ss"), FontSize = 10, Foreground = Brush("#B09CBE"), Margin = new Thickness(0, 2, 0, 0) });
         var color = entry.Level switch
         {
             ActivityLevel.Error => "#C67C96", ActivityLevel.Warning => "#CBA268",
@@ -2107,13 +2376,14 @@ public partial class MainWindow : Window
             : "Chưa ghi được log ra ổ đĩa. Phiên này vẫn xem và xuất được trong ứng dụng.";
     }
 
-    private void ExportLog_Click(object sender, RoutedEventArgs e)
+    private async void ExportLog_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SaveFileDialog { Title = "Xuất log an toàn để báo lỗi", Filter = "Nhật ký (*.txt)|*.txt", FileName = $"minecraft-report-{DateTime.Now:yyyyMMdd-HHmmss}.txt" };
-        if (dialog.ShowDialog(this) != true) return;
+        var file = await PickSaveFileAsync("Xuất log an toàn để báo lỗi", $"minecraft-report-{DateTime.Now:yyyyMMdd-HHmmss}.txt",
+            new FilePickerFileType("Nhật ký (*.txt)") { Patterns = ["*.txt"] });
+        if (file == null) return;
         try
         {
-            File.WriteAllText(dialog.FileName, activityLog.ToReport(), new System.Text.UTF8Encoding(false));
+            await WriteTextAsync(file, activityLog.ToReport());
             AddLog(ActivityEvent.LogExported, ActivityLevel.Success);
             LogStatusText.Text = "Đã xuất log. Bạn có thể đính kèm tệp khi báo lỗi; app không tự tải tệp lên mạng.";
         }
@@ -2129,7 +2399,7 @@ public partial class MainWindow : Window
         try
         {
             Directory.CreateDirectory(activityLog.DirectoryPath);
-            Process.Start(new ProcessStartInfo(activityLog.DirectoryPath) { UseShellExecute = true });
+            OpenExternal(activityLog.DirectoryPath);
         }
         catch (Exception ex)
         {
@@ -2142,8 +2412,7 @@ public partial class MainWindow : Window
     {
         var entry = activityLog.Record(ActivityEvent.UnexpectedFailure, ActivityLevel.Error,
             SessionActivityLog.ClassifyFailure(exception), SessionActivityLog.GetHttpStatus(exception));
-        if (!Dispatcher.HasShutdownStarted)
-            Dispatcher.BeginInvoke(new Action(() => AppendLogEntry(entry)));
+        Dispatcher.UIThread.Post(() => AppendLogEntry(entry));
     }
 
     internal void RecordShutdown() => activityLog.Record(ActivityEvent.AppClosed);
@@ -2162,7 +2431,7 @@ public partial class MainWindow : Window
         NoticeIcon.Text = error ? "!" : success ? "✓" : "♡";
     }
 
-    private void Window_Closing(object? sender, CancelEventArgs e)
+    private void Window_Closing(object? sender, WindowClosingEventArgs e)
     {
         if (updaterRestarting) return;
         if (updateInProgress)
@@ -2183,16 +2452,16 @@ public partial class MainWindow : Window
         if (pendingConfirmation != null) return false;
         var completion = new TaskCompletionSource<bool>();
         pendingConfirmation = completion;
-        var previousFocus = Keyboard.FocusedElement;
+        var previousFocus = FocusManager?.GetFocusedElement();
         ConfirmationTitle.Text = title;
         ConfirmationMessage.Text = message;
         ConfirmationDeleteButton.Content = action;
-        ConfirmationOverlay.Visibility = Visibility.Visible;
+        ConfirmationOverlay.IsVisible = true;
         ConfirmationCancelButton.Focus();
         try { return await completion.Task; }
         finally
         {
-            ConfirmationOverlay.Visibility = Visibility.Collapsed;
+            ConfirmationOverlay.IsVisible = false;
             pendingConfirmation = null;
             previousFocus?.Focus();
         }
@@ -2200,7 +2469,7 @@ public partial class MainWindow : Window
 
     private void CancelConfirmation_Click(object sender, RoutedEventArgs e) => pendingConfirmation?.TrySetResult(false);
     private void AcceptConfirmation_Click(object sender, RoutedEventArgs e) => pendingConfirmation?.TrySetResult(true);
-    private void VersionEgg_Click(object sender, MouseButtonEventArgs e)
+    private void VersionEgg_Click(object? sender, PointerPressedEventArgs e)
     {
         e.Handled = true;
         if (updateInProgress) return;
@@ -2210,9 +2479,9 @@ public partial class MainWindow : Window
         versionEggLastClick = now;
         if (++versionEggClicks < 5) return;
         versionEggClicks = 0;
-        ToggleUpdatePreview_Click(sender, e);
+        ToggleUpdatePreview();
     }
-    private void ToggleUpdatePreview_Click(object sender, RoutedEventArgs e)
+    private void ToggleUpdatePreview()
     {
         isUpdatePreview = !isUpdatePreview;
         AddLog(isUpdatePreview ? ActivityEvent.UpdatePreviewEnabled : ActivityEvent.UpdatePreviewDisabled);
@@ -2221,75 +2490,75 @@ public partial class MainWindow : Window
             var current = Version.Parse(CurrentVersion);
             var sample = new Version(current.Major, current.Minor, Math.Max(0, current.Build) + 1);
             UpdateBadgeText.Text = $"Cập nhật v{sample}";
-            UpdateBadge.Visibility = Visibility.Visible;
-            UpdateBadge.ToolTip = "Đang xem thử giao diện thông báo cập nhật";
+            UpdateBadge.IsVisible = true;
+            ToolTip.SetTip(UpdateBadge, "Đang xem thử giao diện thông báo cập nhật");
             ShowNotice("Bạn tìm thấy easter egg rồi ♡ Bấm nút cập nhật màu cam để xem thử. Bấm phiên bản 5 lần nữa để tắt.");
         }
         else
         {
             UpdateBadgeText.Text = latestAvailableVersion == null ? "Có bản mới" : $"Cập nhật v{latestAvailableVersion}";
-            UpdateBadge.Visibility = latestAvailableVersion == null ? Visibility.Collapsed : Visibility.Visible;
-            UpdateBadge.ToolTip = "Nhấp để xem bản cập nhật mới";
+            UpdateBadge.IsVisible = !(latestAvailableVersion == null);
+            ToolTip.SetTip(UpdateBadge, "Nhấp để xem bản cập nhật mới");
             ShowNotice("Đã tắt xem thử. Thông báo cập nhật trở về trạng thái thực tế.");
         }
 
     }
     private void OpenAuthor_Click(object sender, RoutedEventArgs e)
     {
-        AuthorOverlay.Visibility = Visibility.Visible;
+        AuthorOverlay.IsVisible = true;
         AuthorCloseButton.Focus();
     }
 
     private void CloseAuthor_Click(object sender, RoutedEventArgs e)
     {
-        AuthorOverlay.Visibility = Visibility.Collapsed;
+        AuthorOverlay.IsVisible = false;
         AuthorButton.Focus();
     }
 
-    private void AuthorBackdrop_MouseDown(object sender, MouseButtonEventArgs e)
+    private void AuthorBackdrop_MouseDown(object sender, PointerPressedEventArgs e)
     {
-        if (e.OriginalSource == AuthorOverlay) CloseAuthor_Click(sender, e);
+        if (e.Source == AuthorOverlay) CloseAuthor_Click(sender, e);
     }
 
-    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    private void Window_PreviewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && ProxyAddOverlay.Visibility == Visibility.Visible)
+        if (e.Key == Key.Escape && ProxyAddOverlay.IsVisible)
         {
             CloseProxyAdd_Click(sender, e);
             e.Handled = true;
             return;
         }
-        if (e.Key == Key.Escape && ImportOverlay.Visibility == Visibility.Visible)
+        if (e.Key == Key.Escape && ImportOverlay.IsVisible)
         {
             ImportCancel_Click(sender, e);
             e.Handled = true;
             return;
         }
-        if (e.Key == Key.Escape && TagOverlay.Visibility == Visibility.Visible)
+        if (e.Key == Key.Escape && TagOverlay.IsVisible)
         {
-            TagOverlay.Visibility = Visibility.Collapsed;
+            TagOverlay.IsVisible = false;
             e.Handled = true;
             return;
         }
-        if (e.Key == Key.Escape && LoginOverlay.Visibility == Visibility.Visible)
+        if (e.Key == Key.Escape && LoginOverlay.IsVisible)
         {
             cancellation?.Cancel();
             e.Handled = true;
             return;
         }
-        if (e.Key == Key.Escape && ConfirmationOverlay.Visibility == Visibility.Visible)
+        if (e.Key == Key.Escape && ConfirmationOverlay.IsVisible)
         {
             pendingConfirmation?.TrySetResult(false);
             e.Handled = true;
             return;
         }
-        if (e.Key == Key.Escape && UpdateOverlay.Visibility == Visibility.Visible)
+        if (e.Key == Key.Escape && UpdateOverlay.IsVisible)
         {
             UpdateLater_Click(sender, e);
             e.Handled = true;
             return;
         }
-        if (e.Key == Key.Escape && AuthorOverlay.Visibility == Visibility.Visible)
+        if (e.Key == Key.Escape && AuthorOverlay.IsVisible)
         {
             CloseAuthor_Click(sender, e);
             e.Handled = true;
@@ -2297,13 +2566,14 @@ public partial class MainWindow : Window
     }
     private void GitHubCredit_Click(object sender, RoutedEventArgs e)
     {
-        try { Process.Start(new ProcessStartInfo("https://github.com/GauCandy") { UseShellExecute = true }); }
+        try { OpenExternal("https://github.com/GauCandy"); }
         catch { ShowNotice("Truy cập github.com/GauCandy trên trình duyệt."); }
     }
 
-    private void LayoutRoot_SizeChanged(object sender, SizeChangedEventArgs e)
+    private void LayoutRoot_SizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if (SidebarColumn == null || AccountsColumn == null || IdentityFields == null) return;
+        var SidebarColumn = MainWorkspace.ColumnDefinitions[0];
+        var AccountsColumn = AccountWorkspace.ColumnDefinitions[0];
         var compact = e.NewSize.Width < 1000;
         SidebarColumn.Width = new GridLength(compact ? 164 : 200);
         var narrow = e.NewSize.Width < 900;

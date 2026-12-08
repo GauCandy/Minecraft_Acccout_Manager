@@ -12,10 +12,14 @@ Nếu bản phát hành thiếu file hoặc thông tin kiểm tra phù hợp, ap
 
 ## Phát hành bản mới
 
-1. Sửa **Version** trong `src/MinecraftSessionTool.csproj`, ví dụ `1.0.2`. Phiên bản giao diện và kiểm tra cập nhật tự lấy từ thông tin này.
+Từ bản 1.0.5 có bộ cài Windows `.msi` và Linux Mint `.deb`. Chạy `packaging/build.ps1` để tạo hai gói. Khi phát hành vẫn đính kèm EXE độc lập với nhãn `auto-update-win-x64`: các bản Windows hiện có tiếp tục dùng EXE này để cập nhật, kể cả khi ứng dụng được cài bằng MSI. Không gắn nhãn này cho bộ cài. Gắn EXE tương thích tên `MinecraftAccountManager.exe` nếu còn hỗ trợ updater v1.0.2.
+
+Linux chọn duy nhất gói có tên kết thúc `_amd64.deb`, kiểm tra dung lượng và SHA256 từ GitHub rồi mở trình cài đặt Linux Mint để người dùng duyệt cài đặt. Không tải gói Windows trên Linux. Sau khi cài, đóng và mở lại app. Linux chưa hỗ trợ thay gói và tự khởi động lại hoàn toàn như Windows.
+
+1. Sửa **Version** trong `desktop/MinecraftAccountManager.Desktop.csproj`, ví dụ `1.0.2`. Phiên bản giao diện và kiểm tra cập nhật tự lấy từ thông tin này.
 2. Đóng gói:
 
-       dotnet publish .\src\MinecraftSessionTool.csproj -p:PublishProfile=Windows
+       dotnet publish desktop/MinecraftAccountManager.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/win-x64
 
 3. Tạo GitHub Release tại https://github.com/GauCandy/Minecraft_Acccout_Manager/releases với tag khớp phiên bản, ví dụ **v1.0.2**. Thêm ghi chú thay đổi để hiện trong app.
 4. Tải file EXE độc lập lên mục Assets. Từ v1.0.3, updater nhận file có tên tùy ý nếu release chỉ có một EXE. Nếu có nhiều EXE, đặt nhãn `auto-update-win-x64` cho đúng một file Windows x64. Với GitHub CLI, đính kèm theo dạng `"TenBatKy.exe#auto-update-win-x64"`. Khi phát hành v1.0.3, giữ tên `MinecraftAccountManager.exe` để v1.0.2 nhận được bản chuyển tiếp. Nếu còn hỗ trợ nâng trực tiếp từ v1.0.1, đính kèm cùng bản EXE dưới tên MinecraftCookieManager.exe và chỉ đặt nhãn cập nhật trên file chính.
@@ -23,7 +27,7 @@ Nếu bản phát hành thiếu file hoặc thông tin kiểm tra phù hợp, ap
 
 GitHub cung cấp mã SHA256 cho asset sau khi tải lên. App dùng mã này và kiểm tra phiên bản bên trong file trước khi cài. Tag cao hơn nhưng file vẫn mang phiên bản cũ sẽ bị từ chối để tránh cập nhật sai.
 
-Bản chạy độc lập được nén, vẫn kèm .NET/WPF nên không cần người dùng cài runtime riêng. File .exe hiện khoảng 64,9 MB (Windows hiển thị khoảng 61,9 MiB), giảm từ khoảng 140 MB. Khi chạy, .NET giải nén bộ chạy vào bộ nhớ đệm của Windows; con số trên là dung lượng file phát hành, không phải toàn bộ dung lượng bộ nhớ đệm.
+EXE cho updater Windows nằm ở `publish/win-x64/MinecraftAccountManager.exe` và dùng cùng giao diện với bộ cài Linux.
 
 ## Kiểm tra bản sửa
 
