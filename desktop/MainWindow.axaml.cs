@@ -367,6 +367,22 @@ public partial class MainWindow : Window
         if (category == 2) RefreshLogMetadata();
     }
 
+    // Used by --smoke-ui: press every text-driven action with untouched (null) inputs, which crashed
+    // the first Avalonia port because Avalonia leaves TextBox.Text null where WPF used "".
+    internal void ExerciseEmptyInputs()
+    {
+        var args = new RoutedEventArgs();
+        AddTag_Click(this, args);
+        BulkTag_Click(this, args);
+        tagOverlayTargets = accounts.Select(a => a.Id).Take(1).ToList();
+        ApplyTagOverlay(true);
+        ApplyTagOverlay(false);
+        TagOverlay.IsVisible = false;
+        AddManualProxy_Click(this, args);
+        AddProxies_Click(this, args);
+        ImportApply_Click(this, args);
+    }
+
     // Used by --smoke-ui screenshots only.
     internal void ShowPreview(int category, string? overlay)
     {
@@ -1258,7 +1274,7 @@ public partial class MainWindow : Window
     private void AddTag_Click(object sender, RoutedEventArgs e)
     {
         if (currentAccount == null) return;
-        var tags = TagInputBox.Text.Split(',', ';').Select(CookieStore.NormalizeTag).OfType<string>().ToList();
+        var tags = (TagInputBox.Text ?? "").Split(',', ';').Select(CookieStore.NormalizeTag).OfType<string>().ToList();
         if (tags.Count == 0) return;
         CookieStore.UpdateTags(new[] { currentAccount.Id }, tags, Array.Empty<string>());
         TagInputBox.Clear();
@@ -1287,7 +1303,7 @@ public partial class MainWindow : Window
             chip.Margin = new Thickness(0, 0, 5, 5);
             chip.PointerPressed += (_, _) =>
             {
-                var current = TagOverlayInput.Text.Split(',', ';').Select(CookieStore.NormalizeTag).OfType<string>().ToList();
+                var current = (TagOverlayInput.Text ?? "").Split(',', ';').Select(CookieStore.NormalizeTag).OfType<string>().ToList();
                 if (!current.Contains(tag, StringComparer.OrdinalIgnoreCase)) current.Add(tag);
                 TagOverlayInput.Text = string.Join(", ", current);
                 TagOverlayInput.CaretIndex = TagOverlayInput.Text.Length;
@@ -1300,7 +1316,7 @@ public partial class MainWindow : Window
 
     private void ApplyTagOverlay(bool add)
     {
-        var tags = TagOverlayInput.Text.Split(',', ';').Select(CookieStore.NormalizeTag).OfType<string>().ToList();
+        var tags = (TagOverlayInput.Text ?? "").Split(',', ';').Select(CookieStore.NormalizeTag).OfType<string>().ToList();
         if (tags.Count == 0) { ShowNotice("Hãy nhập ít nhất một tag.", error: true); return; }
         if (add) CookieStore.UpdateTags(tagOverlayTargets, tags, Array.Empty<string>());
         else CookieStore.UpdateTags(tagOverlayTargets, Array.Empty<string>(), tags);
@@ -1463,7 +1479,7 @@ public partial class MainWindow : Window
 
     private async void ImportApply_Click(object sender, RoutedEventArgs e)
     {
-        string text = ImportInput.Text;
+        string text = ImportInput.Text ?? "";
         var mode = importMode;
         ImportInput.Clear();
         ImportOverlay.IsVisible = false;
@@ -2100,21 +2116,21 @@ public partial class MainWindow : Window
 
     private void AddManualProxy_Click(object sender, RoutedEventArgs e)
     {
-        var host = ProxyHostInput.Text.Trim().Trim('[', ']');
+        var host = (ProxyHostInput.Text ?? "").Trim().Trim('[', ']');
         if (Uri.CheckHostName(host) == UriHostNameType.Unknown)
         {
             ShowNotice("Nhập địa chỉ IP hoặc tên miền, không kèm giao thức hay cổng.", error: true);
             ProxyHostInput.Focus();
             return;
         }
-        if (!int.TryParse(ProxyPortInput.Text.Trim(), out var port) || port is < 1 or > 65535)
+        if (!int.TryParse((ProxyPortInput.Text ?? "").Trim(), out var port) || port is < 1 or > 65535)
         {
             ShowNotice("Cổng phải là số từ 1 đến 65535.", error: true);
             ProxyPortInput.Focus();
             return;
         }
-        var user = ProxyUserInput.Text;
-        var password = ProxyPasswordInput.Text;
+        var user = ProxyUserInput.Text ?? "";
+        var password = ProxyPasswordInput.Text ?? "";
         if (user.Length == 0 && password.Length > 0)
         {
             ShowNotice("Vui lòng nhập tên đăng nhập khi dùng mật khẩu.", error: true);
@@ -2147,7 +2163,7 @@ public partial class MainWindow : Window
 
     private void AddProxies_Click(object sender, RoutedEventArgs e)
     {
-        string text = ProxyInputText.Text;
+        string text = ProxyInputText.Text ?? "";
         if (string.IsNullOrWhiteSpace(text))
         {
             AddLog(ActivityEvent.InputRejected, ActivityLevel.Warning, ActivityFailure.InvalidInput);
@@ -2524,13 +2540,13 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.Escape && ProxyAddOverlay.IsVisible)
         {
-            CloseProxyAdd_Click(sender, e);
+            CloseProxyAdd_Click(this, e);
             e.Handled = true;
             return;
         }
         if (e.Key == Key.Escape && ImportOverlay.IsVisible)
         {
-            ImportCancel_Click(sender, e);
+            ImportCancel_Click(this, e);
             e.Handled = true;
             return;
         }
@@ -2554,13 +2570,13 @@ public partial class MainWindow : Window
         }
         if (e.Key == Key.Escape && UpdateOverlay.IsVisible)
         {
-            UpdateLater_Click(sender, e);
+            UpdateLater_Click(this, e);
             e.Handled = true;
             return;
         }
         if (e.Key == Key.Escape && AuthorOverlay.IsVisible)
         {
-            CloseAuthor_Click(sender, e);
+            CloseAuthor_Click(this, e);
             e.Handled = true;
         }
     }

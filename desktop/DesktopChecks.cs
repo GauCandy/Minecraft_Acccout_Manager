@@ -8,7 +8,9 @@ internal static class DesktopChecks
     internal static async Task RenderAsync(MainWindow window, string directory)
     {
         Directory.CreateDirectory(directory);
-        var views = new (string Name, Action Show)[]
+        window.ExerciseEmptyInputs();
+        Console.WriteLine("PASS: empty tag, proxy and import inputs handled without crashing.");
+        var views =new (string Name, Action Show)[]
         {
             ("accounts", () => window.ShowPreview(0, null)),
             ("proxy", () => window.ShowPreview(1, null)),

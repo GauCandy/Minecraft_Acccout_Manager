@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-version=1.0.5
+version=1.0.6
 stage=$(mktemp -d /tmp/minecraft-account-manager-deb.XXXXXX)
 trap 'rm -rf -- "$stage"' EXIT HUP INT TERM
 mkdir -p "$stage/DEBIAN" "$stage/opt/minecraft-account-manager" \

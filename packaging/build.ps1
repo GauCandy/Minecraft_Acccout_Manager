@@ -16,7 +16,7 @@ try {
         $env:DOTNET_ROLL_FORWARD = 'Major'
         & "$toolDirectory/wix.exe" extension add WixToolset.UI.wixext/4.0.6
         if ($LASTEXITCODE -ne 0) { throw 'WiX UI extension installation failed' }
-        & "$toolDirectory/wix.exe" build packaging/windows.wxs -arch x64 -ext WixToolset.UI.wixext -d "ProjectRoot=$projectRoot" -o publish/MinecraftAccountManager-1.0.5-win-x64.msi
+        & "$toolDirectory/wix.exe" build packaging/windows.wxs -arch x64 -ext WixToolset.UI.wixext -d "ProjectRoot=$projectRoot" -o publish/MinecraftAccountManager-1.0.6-win-x64.msi
         if ($LASTEXITCODE -ne 0) { throw 'Windows installer build failed' }
     } finally { $env:DOTNET_ROLL_FORWARD = $previousRollForward }
     # Ubuntu WSL supplies Debian's package builder; no Linux system installation is performed.

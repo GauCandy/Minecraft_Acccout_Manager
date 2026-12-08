@@ -35,8 +35,8 @@ Tạo cả bộ cài Windows x64 và Linux Mint/Ubuntu x64 trên Windows (cần 
 
 Kết quả trong `publish/`:
 
-- `MinecraftAccountManager-1.0.5-win-x64.msi`: cài theo tài khoản Windows, có shortcut và mục gỡ cài đặt.
-- `MinecraftAccountManager_1.0.5_amd64.deb`: bộ cài Linux Mint 21/22 x64, kèm .NET runtime và mục menu ứng dụng.
+- `MinecraftAccountManager-1.0.6-win-x64.msi`: cài theo tài khoản Windows, có shortcut và mục gỡ cài đặt.
+- `MinecraftAccountManager_1.0.6_amd64.deb`: bộ cài Linux Mint 21/22 x64, kèm .NET runtime và mục menu ứng dụng.
 
 Cả hai bản giữ dữ liệu trong `~/minecraft_cookie_manager/`; gỡ ứng dụng không xóa dữ liệu này. Không cần cài .NET riêng trên máy sử dụng. Linux cần các thư viện hệ thống được khai báo trong gói `.deb`; trình cài đặt giải quyết các phụ thuộc này.
 

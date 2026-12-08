@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <Package Name="Minecraft Account Manager" Manufacturer="GauCandy" Version="1.0.5"
+  <Package Name="Minecraft Account Manager" Manufacturer="GauCandy" Version="1.0.6"
            UpgradeCode="8F02BD35-7457-4549-91A2-435188C78478" Scope="perUser" Language="1033">
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Minecraft Account Manager is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
