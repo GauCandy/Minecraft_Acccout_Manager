@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 
@@ -40,19 +41,54 @@ internal static class UiFont
 
 internal sealed class DesktopApp : Application
 {
+    private static readonly Dictionary<string, ImmutableSolidColorBrush> MoonlightBrushes = new()
+    {
+        ["MoonCanvas"] = MoonBrush("#282A32"),
+        ["MoonSurface"] = MoonBrush("#343640"),
+        ["MoonInset"] = MoonBrush("#2C2E37"),
+        ["MoonRaised"] = MoonBrush("#3C3F4A"),
+        ["MoonBorder"] = MoonBrush("#464852"),
+        ["MoonControlBorder"] = MoonBrush("#777D8A"),
+        ["MoonText"] = MoonBrush("#ECE8DF"),
+        ["MoonMuted"] = MoonBrush("#B4B5C0"),
+        ["MoonAccent"] = MoonBrush("#D9B77C"),
+        ["MoonOnAccent"] = MoonBrush("#30271D"),
+        ["MoonHover"] = MoonBrush("#3A3D47"),
+        ["MoonSelected"] = MoonBrush("#414857"),
+        ["MoonSuccess"] = MoonBrush("#A1CABC"),
+        ["MoonSuccessSurface"] = MoonBrush("#30453F"),
+        ["MoonWarning"] = MoonBrush("#E3AF7B"),
+        ["MoonWarningSurface"] = MoonBrush("#4B3C31"),
+        ["MoonDanger"] = MoonBrush("#DEACB0"),
+        ["MoonDangerSurface"] = MoonBrush("#4A363D")
+    };
+
+    private static ImmutableSolidColorBrush MoonBrush(string color) => new(Color.Parse(color));
+
+    internal static IBrush ThemeBrush(string resourceKey) => MoonlightBrushes[resourceKey];
+
     public override void Initialize()
     {
-        RequestedThemeVariant = ThemeVariant.Light;
-        Styles.Add(new FluentTheme());
-        // Pin the accent instead of inheriting the OS one (pink/blue/etc. differ per machine and per OS).
-        var accent = Color.Parse("#7C5CB7");
-        Resources["SystemAccentColor"] = accent;
-        Resources["SystemAccentColorDark1"] = Color.Parse("#6F4FA6");
-        Resources["SystemAccentColorDark2"] = Color.Parse("#5E3D8E");
-        Resources["SystemAccentColorDark3"] = Color.Parse("#49306F");
-        Resources["SystemAccentColorLight1"] = Color.Parse("#8864BD");
-        Resources["SystemAccentColorLight2"] = Color.Parse("#B697D6");
-        Resources["SystemAccentColorLight3"] = Color.Parse("#DCCBEF");
+        RequestedThemeVariant = ThemeVariant.Dark;
+        foreach (var (key, brush) in MoonlightBrushes)
+            Resources[key] = brush;
+
+        var theme = new FluentTheme();
+        theme.Palettes[ThemeVariant.Dark] = new ColorPaletteResources
+        {
+            Accent = MoonlightBrushes["MoonAccent"].Color,
+            BaseHigh = MoonlightBrushes["MoonText"].Color,
+            BaseMedium = MoonlightBrushes["MoonMuted"].Color,
+            ChromeLow = MoonlightBrushes["MoonSurface"].Color,
+            ChromeMedium = MoonlightBrushes["MoonRaised"].Color,
+            ChromeHigh = MoonlightBrushes["MoonBorder"].Color,
+            ListLow = MoonlightBrushes["MoonRaised"].Color,
+            ListMedium = MoonlightBrushes["MoonSelected"].Color,
+            RegionColor = MoonlightBrushes["MoonCanvas"].Color,
+            ErrorText = MoonlightBrushes["MoonDanger"].Color
+        };
+        Styles.Add(theme);
+
         // Fluent templates read this resource; pin it so no OS font sneaks in.
         Resources["ContentControlThemeFontFamily"] = UiFont.Family;
         Styles.Add(new Style(x => x.Is<TopLevel>())

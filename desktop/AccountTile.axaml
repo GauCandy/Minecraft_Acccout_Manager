@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MinecraftSessionTool.AccountTile" Margin="5" Height="148">
+  <UserControl.Styles>
+    <Style Selector="Button.tile">
+      <Setter Property="Background" Value="{DynamicResource MoonSurface}" /><Setter Property="BorderBrush" Value="{DynamicResource MoonBorder}" />
+      <Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="0" /><Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.tile.chosen">
+      <Setter Property="Background" Value="{DynamicResource MoonSelected}" /><Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" />
+    </Style>
+    <Style Selector="Button.tile:pointerover /template/ Border#BtnBorder">
+      <Setter Property="Background" Value="{DynamicResource MoonHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonControlBorder}" />
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.tile.chosen:pointerover /template/ Border#BtnBorder">
+      <Setter Property="Background" Value="{DynamicResource MoonSelected}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" />
+    </Style>
+    <Style Selector="Button.tile:focus-visible /template/ Border#BtnBorder, Button.tile-action:focus-visible /template/ Border#BtnBorder">
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Button.tile-action:pointerover /template/ Border#BtnBorder">
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" />
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+  </UserControl.Styles>
+  <Grid>
+    <Button x:Name="OpenButton" Classes="tile" ToolTip.Tip="Xem chi tiết tài khoản">
+      <Grid Margin="12,10,12,64" RowDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,*" Margin="0,0,34,0">
+          <Border x:Name="AvatarWell" Width="42" Height="42" CornerRadius="9" ClipToBounds="True">
+            <Grid>
+              <TextBlock x:Name="Initial" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center" />
+              <Image x:Name="Skin" RenderOptions.BitmapInterpolationMode="None" Stretch="UniformToFill" />
+            </Grid>
+          </Border>
+          <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="2">
+            <TextBlock x:Name="PlayerName" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource MoonText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="SourceLabel" FontSize="12" FontWeight="Normal" Foreground="{DynamicResource MoonMuted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+          <Border x:Name="StatusPill" Padding="7,3" CornerRadius="5" MaxWidth="110">
+            <Grid ColumnDefinitions="Auto,*">
+              <Ellipse x:Name="StatusDot" Width="6" Height="6" VerticalAlignment="Center" Margin="0,0,5,0" />
+              <TextBlock x:Name="StatusLabel" Grid.Column="1" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            </Grid>
+          </Border>
+          <TextBlock x:Name="ExpiryLabel" Grid.Column="1" FontSize="11" FontWeight="Normal" VerticalAlignment="Center" TextWrapping="NoWrap" />
+          <TextBlock x:Name="TagsLabel" Grid.Column="2" FontSize="11" Foreground="{DynamicResource MoonMuted}" FontWeight="Normal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                     TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+        </Grid>
+      </Grid>
+    </Button>
+    <CheckBox x:Name="SelectBox" MinWidth="44" MinHeight="44" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,3,0" />
+    <Border Margin="2" VerticalAlignment="Bottom" Background="{DynamicResource MoonInset}" CornerRadius="0,0,10,10" Padding="9,6">
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+        <Button x:Name="GameButton" Classes="tile-action" Background="{DynamicResource MoonSelected}" Foreground="{DynamicResource MoonText}" Height="44" Padding="3,0" FontSize="12" ToolTip.Tip="Chọn cửa sổ Minecraft đang mở">
+          <StackPanel Orientation="Horizontal" Spacing="7"><Path Data="M2,3 L13,9 L2,15 Z" Stroke="{DynamicResource MoonAccent}" StrokeThickness="1.6" StrokeJoin="Round" VerticalAlignment="Center" /><TextBlock Text="Đổi trong game" VerticalAlignment="Center" /></StackPanel>
+        </Button>
+        <Button x:Name="CopyButton" Classes="tile-action" Grid.Column="1" Height="44" Padding="3,0" FontSize="12" BorderBrush="{DynamicResource MoonBorder}" Background="{DynamicResource MoonSurface}" Foreground="{DynamicResource MoonText}" ToolTip.Tip="Sao chép mã NFA của tài khoản này">
+          <StackPanel Orientation="Horizontal" Spacing="7"><Path Data="M5,5 H14 V16 H5 Z M2,12 V2 H10" Stroke="{DynamicResource MoonMuted}" StrokeThickness="1.5" StrokeJoin="Round" VerticalAlignment="Center" /><TextBlock x:Name="CopyLabel" Text="Sao chép NFA" VerticalAlignment="Center" /></StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

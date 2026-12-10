@@ -77,10 +77,15 @@ public static class ProxyStore
         {
             try
             {
-                if (!File.Exists(ProxiesFile)) return new();
-                return JsonSerializer.Deserialize<List<SavedProxy>>(File.ReadAllText(ProxiesFile), JsonOptions) ?? new();
+                string? json = StorageFile.Read(ProxiesFile);
+                if (string.IsNullOrWhiteSpace(json)) return new();
+                return JsonSerializer.Deserialize<List<SavedProxy>>(json, JsonOptions) ?? new();
             }
-            catch { return new(); }
+            catch
+            {
+                StorageFile.PreserveUnreadable(ProxiesFile);
+                return new();
+            }
         }
     }
 
@@ -91,7 +96,7 @@ public static class ProxyStore
             try
             {
                 Directory.CreateDirectory(CookieStore.StorageDir);
-                File.WriteAllText(ProxiesFile, JsonSerializer.Serialize(list, JsonOptions));
+                StorageFile.WriteAtomic(ProxiesFile, JsonSerializer.Serialize(list, JsonOptions));
                 return true;
             }
             catch { return false; }

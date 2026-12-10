@@ -37,7 +37,7 @@ internal static class SessionService
 
         if (!string.IsNullOrEmpty(proxyAddress))
         {
-            progress.Report($"Định tuyến qua Proxy: {proxyAddress}");
+            progress.Report($"Định tuyến qua Proxy: {ProxyStore.GetDisplayAddress(proxyAddress)}");
         }
 
         int[] retryDelaysSeconds = [10, 20, 35];

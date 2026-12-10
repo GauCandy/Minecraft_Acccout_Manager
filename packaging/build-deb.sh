@@ -1,13 +1,14 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-version=1.0.6
+version=1.1.0
 stage=$(mktemp -d /tmp/minecraft-account-manager-deb.XXXXXX)
 trap 'rm -rf -- "$stage"' EXIT HUP INT TERM
 mkdir -p "$stage/DEBIAN" "$stage/opt/minecraft-account-manager" \
     "$stage/usr/share/applications" "$stage/usr/share/icons/hicolor/256x256/apps" \
     "$stage/usr/share/doc/minecraft-account-manager"
 cp "$root/publish/linux-x64/MinecraftAccountManager" "$stage/opt/minecraft-account-manager/"
+cp "$root/agent/mc-session-agent.jar" "$stage/opt/minecraft-account-manager/"
 cp "$root/LICENSE" "$root/DIEU-KHOAN-SU-DUNG.md" "$root/src/Assets/NotoEmoji-OFL.txt" "$stage/opt/minecraft-account-manager/"
 cp "$root/packaging/linux.desktop" "$stage/usr/share/applications/minecraft-account-manager.desktop"
 cp "$root/src/Assets/cookie.png" "$stage/usr/share/icons/hicolor/256x256/apps/minecraft-account-manager.png"

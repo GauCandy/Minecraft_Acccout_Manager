@@ -1,15 +1,14 @@
-<!-- Avalonia port of src/MainWindow.xaml: same layout, colours and sizes on Windows and Linux. -->
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="MinecraftSessionTool.MainWindow"
+        xmlns:local="using:MinecraftSessionTool" x:Class="MinecraftSessionTool.MainWindow"
         Title="Minecraft Account Manager" Width="1160" Height="780" MinWidth="640" MinHeight="520"
-        WindowStartupLocation="CenterScreen" Background="#FAF8FC" Foreground="#332A42" FontSize="13"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource MoonCanvas}" Foreground="{DynamicResource MoonText}" FontSize="13"
         Icon="/Assets/app.ico" UseLayoutRounding="True" DragDrop.AllowDrop="True"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="42" WindowDecorations="BorderOnly">
   <Window.Styles>
     <!-- Plain buttons (WPF "Button" style) -->
     <Style Selector="Button">
-      <Setter Property="Background" Value="#F1EBF8" />
-      <Setter Property="Foreground" Value="#6F4FA6" />
+      <Setter Property="Background" Value="{DynamicResource MoonRaised}" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonText}" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Padding" Value="13,7" />
@@ -35,17 +34,25 @@
       </Setter>
     </Style>
     <Style Selector="Button:pointerover /template/ Border#BtnBorder"><Setter Property="Opacity" Value="0.82" /></Style>
-    <Style Selector="Button:focus-visible /template/ Border#BtnBorder"><Setter Property="BorderBrush" Value="#59416F" /></Style>
+    <Style Selector="Button:focus-visible /template/ Border#BtnBorder"><Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" /></Style>
     <Style Selector="Button:pressed /template/ Border#BtnBorder"><Setter Property="Opacity" Value="0.65" /></Style>
     <Style Selector="Button:disabled /template/ Border#BtnBorder"><Setter Property="Opacity" Value="0.38" /></Style>
     <Style Selector="Button:disabled"><Setter Property="Cursor" Value="Arrow" /></Style>
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="#7C5CB7" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="{DynamicResource MoonAccent}" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonOnAccent}" />
     </Style>
     <Style Selector="Button.danger">
-      <Setter Property="Background" Value="#FDF0F0" />
-      <Setter Property="Foreground" Value="#C0392B" />
+      <Setter Property="Background" Value="{DynamicResource MoonDangerSurface}" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonDanger}" />
+    </Style>
+    <Style Selector="Button#ClearAllAccountsButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonMuted}" />
+    </Style>
+    <Style Selector="Button#ClearAllAccountsButton:pointerover, Button#ClearAllAccountsButton:focus-visible">
+      <Setter Property="Background" Value="{DynamicResource MoonDangerSurface}" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonDanger}" />
     </Style>
     <Style Selector="Button.caption">
       <Setter Property="Background" Value="Transparent" />
@@ -55,7 +62,7 @@
       <Setter Property="Cursor" Value="Arrow" />
     </Style>
     <Style Selector="Button.caption Path">
-      <Setter Property="Stroke" Value="#6F4FA6" />
+      <Setter Property="Stroke" Value="{DynamicResource MoonText}" />
       <Setter Property="StrokeThickness" Value="1" />
       <Setter Property="Width" Value="10" />
       <Setter Property="Height" Value="10" />
@@ -66,17 +73,17 @@
       <Setter Property="MinWidth" Value="36" />
       <Setter Property="MinHeight" Value="36" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="Foreground" Value="#6F4FA6" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonText}" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Template">
         <ControlTemplate>
           <Border Name="HitArea" Background="Transparent" CornerRadius="7" Padding="7" BorderThickness="1" BorderBrush="Transparent">
             <Grid ColumnDefinitions="Auto,*">
-              <Border Name="CheckSurface" Width="22" Height="22" CornerRadius="6" Background="White" BorderBrush="#B9A5CF" BorderThickness="1.5" VerticalAlignment="Center">
+              <Border Name="CheckSurface" Width="22" Height="22" CornerRadius="6" Background="{DynamicResource MoonSurface}" BorderBrush="{DynamicResource MoonControlBorder}" BorderThickness="1.5" VerticalAlignment="Center">
                 <Grid>
-                  <Path Name="CheckMark" Data="M 4,10 L 8,14 L 16,6" Stroke="White" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" IsVisible="False" />
-                  <Border Name="MixedMark" Height="3" Width="10" CornerRadius="1.5" Background="White" VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="False" />
+                  <Path Name="CheckMark" Data="M 4,10 L 8,14 L 16,6" Stroke="{DynamicResource MoonOnAccent}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" IsVisible="False" />
+                  <Border Name="MixedMark" Height="3" Width="10" CornerRadius="1.5" Background="{DynamicResource MoonOnAccent}" VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="False" />
                 </Grid>
               </Border>
               <ContentPresenter Name="CheckContent" Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center"
@@ -87,21 +94,21 @@
         </ControlTemplate>
       </Setter>
     </Style>
-    <Style Selector="CheckBox:pointerover /template/ Border#CheckSurface"><Setter Property="BorderBrush" Value="#7C5CB7" /></Style>
+    <Style Selector="CheckBox:pointerover /template/ Border#CheckSurface"><Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" /></Style>
     <Style Selector="CheckBox:checked /template/ Border#CheckSurface">
-      <Setter Property="Background" Value="#7C5CB7" />
-      <Setter Property="BorderBrush" Value="#7C5CB7" />
+      <Setter Property="Background" Value="{DynamicResource MoonAccent}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" />
     </Style>
     <Style Selector="CheckBox:checked /template/ Path#CheckMark"><Setter Property="IsVisible" Value="True" /></Style>
     <Style Selector="CheckBox:indeterminate /template/ Border#CheckSurface">
-      <Setter Property="Background" Value="#7C5CB7" />
-      <Setter Property="BorderBrush" Value="#7C5CB7" />
+      <Setter Property="Background" Value="{DynamicResource MoonAccent}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" />
     </Style>
     <Style Selector="CheckBox:indeterminate /template/ Border#MixedMark"><Setter Property="IsVisible" Value="True" /></Style>
     <Style Selector="CheckBox:disabled /template/ Border#HitArea"><Setter Property="Opacity" Value="0.4" /></Style>
     <Style Selector="CheckBox:disabled"><Setter Property="Cursor" Value="Arrow" /></Style>
     <Style Selector="CheckBox:focus-visible /template/ Border#CheckSurface">
-      <Setter Property="BorderBrush" Value="#49306F" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
 
@@ -109,69 +116,70 @@
     <Style Selector="TextBlock.section">
       <Setter Property="FontSize" Value="11" />
       <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="Foreground" Value="#9584A8" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonMuted}" />
       <Setter Property="Margin" Value="0,0,0,5" />
     </Style>
 
     <!-- Cards -->
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="White" />
-      <Setter Property="BorderBrush" Value="#EAE0F2" />
+      <Setter Property="Background" Value="{DynamicResource MoonSurface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonBorder}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="14" />
       <Setter Property="Padding" Value="16" />
     </Style>
     <Style Selector="Border.dialog">
-      <Setter Property="Background" Value="#FFFCFF" />
-      <Setter Property="BorderBrush" Value="#E8DCEF" />
+      <Setter Property="Background" Value="{DynamicResource MoonSurface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonBorder}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="22" />
       <Setter Property="Margin" Value="24" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="BoxShadow" Value="0 7 30 0 #3834233E" />
+      <Setter Property="BoxShadow" Value="0 7 30 0 #65050A12" />
     </Style>
     <Style Selector="Grid.backdrop">
-      <Setter Property="Background" Value="#77392C49" />
+      <Setter Property="Background" Value="#80404B55" />
       <Setter Property="IsVisible" Value="False" />
       <Setter Property="Grid.RowSpan" Value="2" />
     </Style>
 
     <!-- Text inputs -->
     <Style Selector="TextBox.input, TextBox.readonly">
-      <Setter Property="Foreground" Value="#3F3452" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonText}" />
+      <Setter Property="PlaceholderForeground" Value="{DynamicResource MoonMuted}" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="SelectionBrush" Value="#C9B3E4" />
-      <Setter Property="SelectionForegroundBrush" Value="#332A42" />
-      <Setter Property="CaretBrush" Value="#59416F" />
+      <Setter Property="SelectionBrush" Value="{DynamicResource MoonSelected}" />
+      <Setter Property="SelectionForegroundBrush" Value="{DynamicResource MoonText}" />
+      <Setter Property="CaretBrush" Value="{DynamicResource MoonAccent}" />
     </Style>
     <Style Selector="TextBox.input">
-      <Setter Property="Background" Value="#FFFFFF" />
-      <Setter Property="BorderBrush" Value="#E2D6F0" />
+      <Setter Property="Background" Value="{DynamicResource MoonSurface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonBorder}" />
       <Setter Property="Padding" Value="11,7" />
     </Style>
     <Style Selector="TextBox.readonly">
-      <Setter Property="Background" Value="#F9F7FC" />
-      <Setter Property="BorderBrush" Value="#EAE2F2" />
+      <Setter Property="Background" Value="{DynamicResource MoonInset}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonBorder}" />
       <Setter Property="Padding" Value="11,8" />
       <Setter Property="IsReadOnly" Value="True" />
     </Style>
     <Style Selector="TextBox.input:pointerover /template/ Border#PART_BorderElement">
-      <Setter Property="Background" Value="#FFFFFF" />
-      <Setter Property="BorderBrush" Value="#E2D6F0" />
+      <Setter Property="Background" Value="{DynamicResource MoonSurface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonControlBorder}" />
     </Style>
     <Style Selector="TextBox.input:focus /template/ Border#PART_BorderElement">
-      <Setter Property="Background" Value="#FFFFFF" />
-      <Setter Property="BorderBrush" Value="#B697D6" />
+      <Setter Property="Background" Value="{DynamicResource MoonSurface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="TextBox.readonly:pointerover /template/ Border#PART_BorderElement, TextBox.readonly:focus /template/ Border#PART_BorderElement">
-      <Setter Property="Background" Value="#F9F7FC" />
-      <Setter Property="BorderBrush" Value="#EAE2F2" />
+      <Setter Property="Background" Value="{DynamicResource MoonInset}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonBorder}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="TextBox.bare">
@@ -183,39 +191,53 @@
       <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="TextBox:pointerover /template/ TextBlock#PART_Watermark, TextBox:focus /template/ TextBlock#PART_Watermark">
-      <Setter Property="Foreground" Value="#B0A2C0" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonMuted}" />
+    </Style>
+
+    <Style Selector="ComboBox.gallery">
+      <Setter Property="FontSize" Value="12" /><Setter Property="Height" Value="36" />
+      <Setter Property="MaxWidth" Value="168" /><Setter Property="Margin" Value="6,0,0,0" />
+      <Setter Property="CornerRadius" Value="8" /><Setter Property="Padding" Value="10,4" />
+      <Setter Property="Background" Value="{DynamicResource MoonSurface}" /><Setter Property="BorderBrush" Value="{DynamicResource MoonBorder}" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonText}" />
+    </Style>
+    <Style Selector="Button.page">
+      <Setter Property="Height" Value="30" /><Setter Property="Width" Value="30" />
+      <Setter Property="FontSize" Value="18" /><Setter Property="Padding" Value="0" />
     </Style>
 
     <!-- Account menu -->
     <Style Selector="ContextMenu.account">
-      <Setter Property="Background" Value="#FFFCFF" />
-      <Setter Property="Foreground" Value="#59416F" />
-      <Setter Property="BorderBrush" Value="#E2D6F0" />
+      <Setter Property="Background" Value="{DynamicResource MoonSurface}" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonText}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonBorder}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="Padding" Value="6" />
+      <Setter Property="MinWidth" Value="216" />
+      <Setter Property="Padding" Value="5" />
     </Style>
     <Style Selector="MenuItem.account">
-      <Setter Property="Padding" Value="12,9" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="#59416F" />
+      <Setter Property="Padding" Value="11,0" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonText}" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Name="ItemSurface" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}" Margin="0,1">
-            <ContentPresenter Name="HeaderHost" Content="{TemplateBinding Header}" RecognizesAccessKey="True" />
+          <Border Name="ItemSurface" Background="Transparent" CornerRadius="6" MinHeight="42" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Name="HeaderHost" Content="{TemplateBinding Header}" VerticalAlignment="Center" RecognizesAccessKey="True" />
           </Border>
         </ControlTemplate>
       </Setter>
     </Style>
     <Style Selector="MenuItem.account:pointerover /template/ Border#ItemSurface, MenuItem.account:selected /template/ Border#ItemSurface">
-      <Setter Property="Background" Value="#EDE2F6" />
+      <Setter Property="Background" Value="{DynamicResource MoonRaised}" />
     </Style>
     <Style Selector="MenuItem.account:disabled /template/ Border#ItemSurface"><Setter Property="Opacity" Value="0.4" /></Style>
 
     <Style Selector="ToolTip">
-      <Setter Property="Background" Value="#FFFCFF" />
-      <Setter Property="Foreground" Value="#59416F" />
-      <Setter Property="BorderBrush" Value="#E2D6F0" />
+      <Setter Property="Background" Value="{DynamicResource MoonSurface}" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonText}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonBorder}" />
       <Setter Property="Padding" Value="12,8" />
       <Setter Property="MaxWidth" Value="360" />
       <Setter Property="FontSize" Value="12" />
@@ -225,61 +247,50 @@
       <Setter Property="CornerRadius" Value="2" />
     </Style>
     <Style Selector="RadioButton">
-      <Setter Property="Foreground" Value="#332A42" />
+      <Setter Property="Foreground" Value="{DynamicResource MoonText}" />
     </Style>
 
-    <!-- Sidebar navigation -->
-    <Style Selector="Border.nav">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="Padding" Value="12,10" />
-      <Setter Property="Margin" Value="0,0,0,6" />
-      <Setter Property="Cursor" Value="Hand" />
+    <Style Selector="Button.nav">
+      <Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="#F0F4F6" />
+      <Setter Property="Padding" Value="11,6" /><Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FontSize" Value="13" /><Setter Property="Height" Value="36" />
     </Style>
-    <Style Selector="Border.nav.selected">
-      <Setter Property="Background" Value="#EDE2F6" />
-      <Setter Property="BorderBrush" Value="#C9B3E4" />
+    <Style Selector="Button.nav.selected">
+      <Setter Property="Background" Value="#E02C2D37" /><Setter Property="Foreground" Value="{DynamicResource MoonText}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" /><Setter Property="BorderThickness" Value="0,0,0,2" />
     </Style>
-    <Style Selector="Border.nav TextBlock.label">
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="#7D6B92" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Border.nav.selected TextBlock.label">
-      <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="Foreground" Value="#5E3D8E" />
-    </Style>
-    <Style Selector="Border.nav Border.count">
-      <Setter Property="Background" Value="#EBE2F2" />
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Padding" Value="6,1" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Border.nav.selected Border.count"><Setter Property="Background" Value="#DFCEF2" /></Style>
-    <Style Selector="Border.nav Border.count TextBlock">
-      <Setter Property="FontSize" Value="10" />
-      <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="Foreground" Value="#85719B" />
-    </Style>
-    <Style Selector="Border.nav.selected Border.count TextBlock"><Setter Property="Foreground" Value="#6C4CA7" /></Style>
+    <Style Selector="Button.nav Border.count"><Setter Property="Background" Value="#77304050" /><Setter Property="CornerRadius" Value="5" /><Setter Property="Padding" Value="5,1" /></Style>
+    <Style Selector="Button.nav.selected Border.count"><Setter Property="Background" Value="#514638" /></Style>
+    <Style Selector="Button.nav TextBlock"><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="TextWrapping" Value="NoWrap" /></Style>
+    <Style Selector="Button.nav Path"><Setter Property="Stroke" Value="#DBE6EB" /><Setter Property="StrokeThickness" Value="1.6" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    <Style Selector="Button.nav.selected Path"><Setter Property="Stroke" Value="{DynamicResource MoonAccent}" /></Style>
+    <Style Selector="Grid#NavigationBar Button:focus-visible /template/ Border#BtnBorder"><Setter Property="BorderBrush" Value="#EFCA8D" /></Style>
+    <Style Selector="Border.banner"><Setter Property="ClipToBounds" Value="True" /><Setter Property="Height" Value="54" /><Setter Property="Margin" Value="22,8,22,0" /></Style>
+    <Style Selector="TextBlock.bannerTitle"><Setter Property="FontSize" Value="23" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{DynamicResource MoonText}" /><Setter Property="TextWrapping" Value="NoWrap" /></Style>
+    <Style Selector="TextBlock.bannerMeta"><Setter Property="Foreground" Value="{DynamicResource MoonMuted}" /><Setter Property="FontSize" Value="12" /><Setter Property="TextWrapping" Value="NoWrap" /><Setter Property="TextTrimming" Value="CharacterEllipsis" /></Style>
+    <Style Selector="Button.onBanner"><Setter Property="Background" Value="{DynamicResource MoonAccent}" /><Setter Property="Foreground" Value="{DynamicResource MoonOnAccent}" /><Setter Property="Height" Value="40" /><Setter Property="Padding" Value="14,5" /></Style>
+    <Style Selector="TextBlock.panelTitle"><Setter Property="FontSize" Value="16" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{DynamicResource MoonText}" /></Style>
+    <Style Selector="Grid.compact Border.banner"><Setter Property="Height" Value="44" /><Setter Property="Margin" Value="14,4,14,0" /></Style>
+    <Style Selector="Grid#GalleryFilters"><Setter Property="Margin" Value="22,12,22,0" /></Style>
+    <Style Selector="Grid.compact Grid#GalleryFilters"><Setter Property="Margin" Value="14,8,14,0" /></Style>
+    <Style Selector="Grid.compact TextBlock.bannerTitle"><Setter Property="FontSize" Value="20" /></Style>
   </Window.Styles>
 
-  <Grid Background="#FAF8FC" x:Name="LayoutRoot" RowDefinitions="42,*">
+  <Grid Background="{DynamicResource MoonCanvas}" x:Name="LayoutRoot" RowDefinitions="Auto,*">
+    <Grid RowDefinitions="42,47">
+      <local:WorldBanner Grid.RowSpan="2" />
     <!-- Window title bar -->
-    <Border x:Name="TitleBar" Background="#F4EEF9" BorderBrush="#EAE0F2" BorderThickness="0,0,0,1">
+    <Border x:Name="TitleBar" Background="Transparent">
       <Grid Margin="16,0,6,0" ColumnDefinitions="Auto,*,Auto">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Image Source="/Assets/cookie.png" Width="20" Height="20" Margin="0,0,8,0" RenderOptions.BitmapInterpolationMode="None" />
-          <TextBlock Text="Minecraft Account Manager" FontSize="12" FontWeight="SemiBold" Foreground="#5E4B7A" VerticalAlignment="Center" TextWrapping="NoWrap" />
-          <Border x:Name="VersionEggTarget" Background="#E6DBF2" CornerRadius="5" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
-            <TextBlock x:Name="TitleVersionText" Text="v1.0.2" FontSize="9" FontWeight="Bold" Foreground="#7756A8" />
+          <TextBlock Text="Minecraft Account Manager" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MoonText}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+          <Border x:Name="VersionEggTarget" Background="{DynamicResource MoonRaised}" CornerRadius="5" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
+            <TextBlock x:Name="TitleVersionText" Text="v1.0.2" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MoonText}" />
           </Border>
         </StackPanel>
         <Button x:Name="UpdateBadge" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,12,0" Padding="12,6"
-                Background="#FFF0DA" Foreground="#B66D25" BorderBrush="#EAC18E" BorderThickness="1" IsVisible="False"
+                Background="{DynamicResource MoonWarningSurface}" Foreground="{DynamicResource MoonWarning}" BorderBrush="{DynamicResource MoonWarning}" BorderThickness="1" IsVisible="False"
                 Click="UpdateBadge_Click" ToolTip.Tip="Xem và cài đặt phiên bản mới">
           <StackPanel Orientation="Horizontal">
             <TextBlock Text="↑" FontSize="15" FontWeight="Bold" Margin="0,0,7,0" />
@@ -290,7 +301,7 @@
           <Button Classes="caption" Click="Minimize_Click" ToolTip.Tip="Thu nhỏ">
             <Path Data="M0,5.5 L10,5.5" />
           </Button>
-          <Button Classes="caption" Click="Maximize_Click" ToolTip.Tip="Phóng to / Khôi phục">
+          <Button x:Name="MaximizeButton" Classes="caption" Click="Maximize_Click" ToolTip.Tip="Phóng to / Khôi phục">
             <Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" />
           </Button>
           <Button Classes="caption" Click="Close_Click" ToolTip.Tip="Đóng">
@@ -300,235 +311,178 @@
       </Grid>
     </Border>
 
-    <!-- Main workspace: category sidebar + active content -->
-    <Grid x:Name="MainWorkspace" Grid.Row="1" ColumnDefinitions="200,*">
-      <Border Background="#F4EEF8" BorderBrush="#EAE0F2" BorderThickness="0,0,1,0">
-        <Grid Margin="12,14,12,12" RowDefinitions="Auto,*,Auto">
-          <StackPanel>
-            <TextBlock Text="DANH MỤC" FontSize="10" FontWeight="Bold" Foreground="#9C8BAC" Margin="6,0,0,10" />
-            <Border x:Name="NavCookieBtn" Classes="nav selected" PointerPressed="NavCookie_Click">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <TextBlock Text="🍪" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Classes="label" Text="Account" />
-                <Border Grid.Column="2" Classes="count"><TextBlock x:Name="CategoryCookieCount" Text="0" /></Border>
-              </Grid>
-            </Border>
-            <Border x:Name="NavProxyBtn" Classes="nav" PointerPressed="NavProxy_Click">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <TextBlock Text="🌐" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Classes="label" Text="Proxy" />
-                <Border Grid.Column="2" Classes="count"><TextBlock x:Name="CategoryProxyCount" Text="0" /></Border>
-              </Grid>
-            </Border>
-            <Border x:Name="NavLogsBtn" Classes="nav" PointerPressed="NavLogs_Click">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <Path Width="15" Height="15" Margin="0,0,10,0" VerticalAlignment="Center" Stroke="#8D76A5" StrokeThickness="1.2"
-                      Data="M0.5,0.5 H14.5 V14.5 H0.5 Z M2.5,11 L5.5,7 L8.5,9.5 L12.5,4" />
-                <TextBlock Grid.Column="1" Classes="label" Text="Nhật ký" />
-                <Border Grid.Column="2" Classes="count"><TextBlock x:Name="CategoryLogCount" Text="0" /></Border>
-              </Grid>
-            </Border>
-          </StackPanel>
-          <StackPanel Grid.Row="2">
-            <Button Click="OpenFolder_Click" Background="#EBE0F4" Foreground="#6B4CA4" Padding="10,8" Margin="0,0,0,10" HorizontalAlignment="Stretch"
-                    ToolTip.Tip="Mở thư mục lưu trữ ~/minecraft_cookie_manager">
-              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <TextBlock Text="📁" FontSize="12" Margin="0,0,7,0" />
-                <TextBlock Text="Thư mục lưu trữ" FontSize="11" />
+      <Grid x:Name="NavigationBar" Grid.Row="1" RowDefinitions="*,1" Background="Transparent">
+        <Grid x:Name="NavigationContent" Margin="18,0" ColumnDefinitions="Auto,*,Auto">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
+            <Button x:Name="NavCookieBtn" Classes="nav selected" Click="NavCookie_Click" AutomationProperties.Name="Tài khoản">
+              <StackPanel Orientation="Horizontal" Spacing="7"><Path Data="M2,2 H8 V8 H2 Z M12,2 H18 V8 H12 Z M2,12 H8 V18 H2 Z M12,12 H18 V18 H12 Z" /><TextBlock Text="Tài khoản" />
+                <Border Classes="count" VerticalAlignment="Center"><TextBlock x:Name="CategoryCookieCount" FontSize="10" /></Border>
               </StackPanel>
             </Button>
-            <Button x:Name="AuthorButton" Click="OpenAuthor_Click" Background="#FFFFFF" BorderBrush="#E4D7EF" Padding="10,12"
-                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip.Tip="Một chút về GauCandy ♡">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <Ellipse Width="34" Height="34" Margin="0,0,9,0">
-                  <Ellipse.Fill><ImageBrush Source="/Assets/github-avatar.png" Stretch="UniformToFill" /></Ellipse.Fill>
-                </Ellipse>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                  <TextBlock Text="GauCandy" FontSize="12" FontWeight="SemiBold" Foreground="#59416F" />
-                  <TextBlock Text="made with a little ♡" FontSize="9" FontWeight="Normal" Foreground="#A18BB1" Margin="0,3,0,0" />
-                </StackPanel>
-                <TextBlock Grid.Column="2" Text="✧" FontSize="18" FontWeight="Normal" Foreground="#BEA0D2" VerticalAlignment="Center" />
-              </Grid>
+            <Button x:Name="NavProxyBtn" Classes="nav" Click="NavProxy_Click" AutomationProperties.Name="Proxy">
+              <StackPanel Orientation="Horizontal" Spacing="7"><Path Data="M3,3 H17 V9 H3 Z M3,12 H17 V18 H3 Z M5,6 H7 M5,15 H7" /><TextBlock Text="Proxy" />
+                <Border Classes="count" VerticalAlignment="Center"><TextBlock x:Name="CategoryProxyCount" FontSize="10" /></Border>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavLogsBtn" Classes="nav" Click="NavLogs_Click" AutomationProperties.Name="Nhật ký">
+              <StackPanel Orientation="Horizontal" Spacing="7"><Path Data="M2,3 H18 V17 H2 Z M4,12 H7 L9,7 L12,13 L14,10 H16" /><TextBlock Text="Nhật ký" />
+                <Border Classes="count" VerticalAlignment="Center"><TextBlock x:Name="CategoryLogCount" FontSize="10" /></Border>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+            <Button x:Name="OpenFolderButton" Click="OpenFolder_Click" ToolTip.Tip="Mở thư mục lưu trữ" AutomationProperties.Name="Mở thư mục lưu trữ" Background="Transparent" Foreground="#F0F4F6" Padding="8,6">
+              <StackPanel Orientation="Horizontal" Spacing="7"><Path Data="M1,4 H7 L9,6 H17 V15 H1 Z" Stroke="#DBE6EB" StrokeThickness="1.5" VerticalAlignment="Center" /><TextBlock x:Name="FolderLabel" Text="Thư mục lưu trữ" VerticalAlignment="Center" /></StackPanel>
+            </Button>
+            <Button x:Name="AuthorButton" Click="OpenAuthor_Click" Padding="0" Height="30" Width="30" CornerRadius="15" Background="Transparent" ToolTip.Tip="Thông tin ứng dụng" AutomationProperties.Name="Thông tin ứng dụng">
+              <Ellipse Width="28" Height="28"><Ellipse.Fill><ImageBrush Source="/Assets/github-avatar.png" Stretch="UniformToFill" /></Ellipse.Fill></Ellipse>
             </Button>
           </StackPanel>
         </Grid>
-      </Border>
-
-      <Grid Grid.Column="1" RowDefinitions="*,Auto">
+        <Border Grid.Row="1" Background="{DynamicResource MoonBorder}" />
+      </Grid>
+    </Grid>
+      <Grid x:Name="MainWorkspace" Grid.Row="1" RowDefinitions="*,Auto">
         <!-- VIEW 1: ACCOUNTS -->
         <Grid x:Name="CookieView" RowDefinitions="Auto,*">
-          <Border Background="#FFFFFF" BorderBrush="#EAE0F2" BorderThickness="0,0,0,1" Padding="18,12">
-            <StackPanel>
-              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <TextBlock Text="TÀI KHOẢN" FontSize="15" FontWeight="Bold" Foreground="#3E2E55" VerticalAlignment="Center" TextWrapping="NoWrap" />
-                  <Border Background="#E6DAF2" CornerRadius="8" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="AccountsCountText" Text="0" FontSize="10" FontWeight="Bold" Foreground="#7756A8" />
-                  </Border>
-                </StackPanel>
-                <TextBox x:Name="SearchBox" Grid.Column="2" Width="210" Margin="12,0,8,0" VerticalAlignment="Center" Classes="input" Padding="11,6"
-                         PlaceholderText="Tìm tên hoặc tag…" TextChanged="Search_TextChanged" ToolTip.Tip="Tìm theo tên người chơi hoặc tag" />
-                <Border x:Name="ProxyPoolBadge" Grid.Column="3" Background="#F1EAF7" CornerRadius="8" Padding="10,6" Margin="0,0,8,0" VerticalAlignment="Center"
-                        Cursor="Hand" PointerPressed="ProxyBadge_Click" ToolTip.Tip="Trạng thái proxy khi lấy / làm mới token">
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock x:Name="ProxyPoolIcon" Text="🌐" FontSize="11" Margin="0,0,5,0" VerticalAlignment="Center" />
-                    <TextBlock x:Name="ProxyPoolText" Text="IP máy" FontSize="11" FontWeight="SemiBold" Foreground="#85719B" VerticalAlignment="Center" TextWrapping="NoWrap" />
-                  </StackPanel>
-                </Border>
-                <Button x:Name="AddAccountButton" Grid.Column="4" Classes="primary" Click="AddAccount_Click" Padding="13,7" VerticalAlignment="Center"
-                        ToolTip.Tip="Thêm tài khoản bằng đăng nhập Microsoft hoặc cookie">
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="+  Thêm tài khoản" TextWrapping="NoWrap" />
-                    <Path Data="M0,0 L4,4 L8,0" Stroke="White" StrokeThickness="1.4" Margin="8,1,0,0" VerticalAlignment="Center" />
-                  </StackPanel>
-                  <Button.ContextMenu>
-                    <ContextMenu Classes="account" Placement="BottomEdgeAlignedLeft">
-                      <MenuItem Classes="account" Header="🔑   Đăng nhập Microsoft" Click="MicrosoftLogin_Click" ToolTip.Tip="Nhập mã trên trang Microsoft — không cần cookie" />
-                      <Separator />
-                      <MenuItem Classes="account" Header="🍪   Nhập cookie…" Click="OpenCookieImport_Click" ToolTip.Tip="Dán cookie hoặc chọn file (.txt / .json / .cookies)" />
-                      <MenuItem Classes="account" Header="🔁   Nhập refresh token…" Click="OpenRefreshImport_Click" IsVisible="False" />
-                    </ContextMenu>
-                  </Button.ContextMenu>
-                </Button>
+          <ProgressBar x:Name="WorkProgress" Height="3" Foreground="{DynamicResource MoonAccent}" Background="{DynamicResource MoonRaised}" IsVisible="False" />
+          <Grid Grid.Row="1" x:Name="AccountGallery" RowDefinitions="Auto,Auto,*,Auto,Auto">
+            <Grid x:Name="GalleryFilters" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto">
+              <Grid x:Name="GallerySearch">
+                <TextBox x:Name="SearchBox" Classes="input" Height="36" Padding="34,5,10,5" FontSize="12"
+                         PlaceholderText="Tìm theo tên hoặc tag…" AutomationProperties.Name="Tìm tài khoản" TextChanged="Search_TextChanged" />
+                <Path Data="M7,1 A6,6 0 1 0 7,13 A6,6 0 1 0 7,1 M11.5,11.5 L16,16" Stroke="{DynamicResource MoonMuted}" StrokeThickness="1.5"
+                      HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False" />
               </Grid>
-              <ScrollViewer MaxHeight="76" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
-                <WrapPanel x:Name="TagFilterPanel" Margin="0,8,0,0" IsVisible="False" />
-              </ScrollViewer>
-            </StackPanel>
-          </Border>
-
-          <Grid Grid.Row="1" x:Name="AccountWorkspace" RowDefinitions="*,0" ColumnDefinitions="320,*">
-            <!-- Left: account list -->
-            <Border Background="#F9F6FC" BorderBrush="#EAE0F2" BorderThickness="0,0,1,0">
-              <Grid RowDefinitions="Auto,*,Auto">
-                <Border x:Name="AccountsToolbar" Padding="16,9" BorderBrush="#EFE7F6" BorderThickness="0,0,0,1" IsVisible="False">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <CheckBox x:Name="SelectAllCheck" Content="Chọn tất cả" IsThreeState="True" Click="SelectAll_Click" FontSize="11.5" Foreground="#7D6B91" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                      <TextBlock x:Name="ListCountText" FontSize="11" Foreground="#A495B5" VerticalAlignment="Center" />
-                      <Button x:Name="ClearAllAccountsButton" Content="Xóa tất cả" Click="ClearAllAccounts_Click" Background="#FCF0F5" Foreground="#B65B7A"
-                              BorderThickness="0" Padding="8,3" FontSize="10.5" Margin="6,0,0,0" ToolTip.Tip="Xóa toàn bộ tài khoản khỏi danh sách" />
-                    </StackPanel>
-                  </Grid>
-                </Border>
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="10,10,10,4">
-                  <StackPanel>
-                    <StackPanel x:Name="AccountsListContainer" />
-                    <Border x:Name="EmptyAccountsPlaceholder" Background="#FFFFFF" BorderBrush="#EFE7F6" BorderThickness="1" CornerRadius="12" Padding="16,26" Margin="0,4,0,0">
-                      <StackPanel HorizontalAlignment="Center">
-                        <Image Source="/Assets/cookie.png" Width="32" Height="32" HorizontalAlignment="Center" Margin="0,0,0,10" RenderOptions.BitmapInterpolationMode="None" />
-                        <TextBlock x:Name="EmptyListTitle" Text="Chưa có tài khoản nào" FontWeight="SemiBold" Foreground="#6E5B85" HorizontalAlignment="Center" TextAlignment="Center" FontSize="12.5" />
-                        <TextBlock x:Name="EmptyListHint" Text="Bấm '+ Thêm tài khoản' ở góc trên, hoặc thả file cookie vào cửa sổ." Foreground="#A393B4" FontSize="11" TextAlignment="Center" Margin="0,6,0,0" />
-                      </StackPanel>
-                    </Border>
+              <Button x:Name="GalleryFilterToggle" Grid.Column="1" IsVisible="False" Content="Bộ lọc" Click="ToggleGalleryFilters_Click" Margin="6,0,0,0" AutomationProperties.Name="Hiện hoặc ẩn bộ lọc" />
+              <WrapPanel x:Name="GalleryFilterChoices" Grid.Column="1" VerticalAlignment="Center">
+                <ComboBox x:Name="StatusFilterBox" Classes="gallery" AutomationProperties.Name="Lọc theo trạng thái" SelectionChanged="GalleryFilter_Changed" />
+                <ComboBox x:Name="TagFilterBox" Classes="gallery" AutomationProperties.Name="Lọc theo tag" SelectionChanged="GalleryFilter_Changed" />
+                <ComboBox x:Name="SortBox" Classes="gallery" AutomationProperties.Name="Sắp xếp tài khoản" SelectionChanged="GalleryFilter_Changed">
+                  <ComboBoxItem Content="Tên A–Z" /><ComboBoxItem Content="Tên Z–A" /><ComboBoxItem Content="Mới cập nhật" />
+                </ComboBox>
+              </WrapPanel>
+              <Button x:Name="AddAccountButton" Grid.Column="2" Classes="primary" Height="36" Click="AddAccount_Click" VerticalAlignment="Center" Margin="8,0,0,0"
+                      AutomationProperties.Name="Thêm tài khoản" FontSize="13">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Data="M2,8 H14 M8,2 V14" Stroke="{DynamicResource MoonOnAccent}" StrokeThickness="1.7" StrokeLineCap="Round" VerticalAlignment="Center" />
+                  <TextBlock Text="Thêm tài khoản" VerticalAlignment="Center" />
+                  <Path Data="M1,3 L5,7 L9,3" Stroke="{DynamicResource MoonOnAccent}" StrokeThickness="1.7" StrokeJoin="Round" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button.ContextMenu>
+                  <ContextMenu Classes="account" Placement="BottomEdgeAlignedRight" VerticalOffset="8">
+                    <MenuItem Classes="account" AutomationProperties.Name="Đăng nhập Microsoft" Click="MicrosoftLogin_Click" ToolTip.Tip="Nhập mã trên trang Microsoft">
+                      <MenuItem.Header><Grid ColumnDefinitions="18,*" ColumnSpacing="11">
+                        <Path Data="M1,1 H8 V8 H1 Z M10,1 H17 V8 H10 Z M1,10 H8 V17 H1 Z M10,10 H17 V17 H10 Z" Fill="{DynamicResource MoonAccent}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="Đăng nhập Microsoft" VerticalAlignment="Center" />
+                      </Grid></MenuItem.Header>
+                    </MenuItem>
+                    <MenuItem Classes="account" AutomationProperties.Name="Nhập cookie" Click="OpenCookieImport_Click" ToolTip.Tip="Dán cookie hoặc chọn file (.txt / .json / .cookies)">
+                      <MenuItem.Header><Grid ColumnDefinitions="18,*" ColumnSpacing="11">
+                        <Path Data="M9,1 V11 M5,7 L9,11 L13,7 M2,12 V16 H16 V12" Stroke="{DynamicResource MoonAccent}" StrokeThickness="1.7" StrokeJoin="Round" StrokeLineCap="Round" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="Nhập cookie…" VerticalAlignment="Center" />
+                      </Grid></MenuItem.Header>
+                    </MenuItem>
+                    <MenuItem Classes="account" Header="🔁   Nhập refresh token…" Click="OpenRefreshImport_Click" IsVisible="False" />
+                  </ContextMenu>
+                </Button.ContextMenu>
+              </Button>
+            </Grid>
+            <Grid x:Name="AccountsToolbar" Grid.Row="1" Margin="17,3,22,0" ColumnDefinitions="*,Auto">
+              <CheckBox x:Name="SelectAllCheck" Content="Chọn trang này" IsThreeState="True" Click="SelectAll_Click"
+                        HorizontalAlignment="Left" FontSize="11.5" VerticalAlignment="Center" />
+              <Button x:Name="ClearAllAccountsButton" Grid.Column="1" Content="Xóa tất cả tài khoản"
+                      Padding="10,5" VerticalAlignment="Center" Click="ClearAllAccounts_Click" />
+            </Grid>
+            <ScrollViewer x:Name="GalleryScroll" Grid.Row="2" Margin="16,0,16,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel>
+                <UniformGrid x:Name="AccountsListContainer" Columns="3" />
+                <Border x:Name="EmptyAccountsPlaceholder" Classes="card" Margin="5,10" Padding="20,30">
+                  <StackPanel HorizontalAlignment="Center" MaxWidth="380" Spacing="8">
+                    <Image Source="/Assets/cookie.png" Width="40" Height="40" RenderOptions.BitmapInterpolationMode="None" />
+                    <TextBlock x:Name="EmptyListTitle" FontSize="17" FontWeight="Bold" TextAlignment="Center" />
+                    <TextBlock x:Name="EmptyListHint" FontSize="12" Foreground="{DynamicResource MoonMuted}" TextAlignment="Center" />
+                    <Button x:Name="EmptyListAction" Click="EmptyListAction_Click" HorizontalAlignment="Center" Margin="0,4,0,0" />
                   </StackPanel>
-                </ScrollViewer>
-                <Border x:Name="BulkActionsPanel" Grid.Row="2" Background="#FFFFFF" BorderBrush="#E4D7EF" BorderThickness="0,1,0,0" Padding="12,10,12,12" IsVisible="False">
-                  <StackPanel>
-                    <Grid Margin="2,0,0,8" ColumnDefinitions="*,Auto">
-                      <TextBlock x:Name="BulkSelectedText" Text="Đã chọn 0 tài khoản" FontSize="12" FontWeight="SemiBold" Foreground="#5E3D8E" VerticalAlignment="Center" />
-                      <Button Grid.Column="1" Content="Bỏ chọn" Click="ClearSelection_Click" Background="Transparent" Foreground="#9C85AE" Padding="6,2" FontSize="11" />
-                    </Grid>
-                    <UniformGrid Columns="3">
-                      <Button x:Name="BulkRefreshButton" Classes="primary" Content="⚡ Làm mới" Click="BulkRefresh_Click" Padding="6,7" FontSize="11" Margin="0,0,4,0" HorizontalAlignment="Stretch"
-                              ToolTip.Tip="Làm mới token các tài khoản đã chọn — chạy song song theo số proxy" />
-                      <Button x:Name="BulkCopyButton" Content="📋 Sao chép" Click="BulkCopy_Click" Padding="6,7" FontSize="11" Margin="2,0,2,0" HorizontalAlignment="Stretch"
-                              ToolTip.Tip="Sao chép mã NFA của các tài khoản đã chọn, mỗi dòng một mã" />
-                      <Button x:Name="BulkTagButton" Content="🏷 Tag" Click="BulkTag_Click" Padding="6,7" FontSize="11" Margin="4,0,0,0" HorizontalAlignment="Stretch"
-                              ToolTip.Tip="Gắn hoặc gỡ tag cho các tài khoản đã chọn" />
-                    </UniformGrid>
-                  </StackPanel>
                 </Border>
+              </StackPanel>
+            </ScrollViewer>
+            <Border x:Name="BulkActionsPanel" Grid.Row="3" Background="{DynamicResource MoonInset}" BorderBrush="{DynamicResource MoonBorder}" BorderThickness="0,1,0,0" Padding="16,6" IsVisible="False">
+              <WrapPanel VerticalAlignment="Center">
+                <TextBlock x:Name="BulkSelectedText" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MoonText}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <Button x:Name="BulkTagButton" Content="Gắn / gỡ tag" Click="BulkTag_Click" Padding="9,5" Margin="0,2,5,2" Background="{DynamicResource MoonSurface}" />
+                <Button x:Name="BulkRefreshButton" Content="⚡ Làm mới" Click="BulkRefresh_Click" Padding="9,5" Margin="0,2,5,2" Background="{DynamicResource MoonSurface}" />
+                <Button x:Name="BulkCopyButton" Content="Sao chép" Click="BulkCopy_Click" Padding="9,5" Margin="0,2,5,2" Background="{DynamicResource MoonSurface}" />
+                <Button Content="Bỏ chọn" Click="ClearSelection_Click" Background="Transparent" Padding="9,5" Margin="0,2" />
+              </WrapPanel>
+            </Border>
+            <Border x:Name="GalleryFooter" Grid.Row="4" Padding="20,9" Background="{DynamicResource MoonSurface}" BorderBrush="{DynamicResource MoonBorder}" BorderThickness="0,1,0,0">
+              <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                <TextBlock x:Name="ListCountText" Foreground="{DynamicResource MoonMuted}" FontSize="12" VerticalAlignment="Center" />
+                <StackPanel x:Name="PageNav" Grid.Column="1" Orientation="Horizontal" Spacing="5">
+                  <Button x:Name="PreviousPageButton" Content="‹" Classes="page" Click="PreviousPage_Click" AutomationProperties.Name="Trang trước" />
+                  <ComboBox x:Name="PageBox" Classes="gallery" MinWidth="98" Height="30" MinHeight="30" Margin="0" Padding="8,3"
+                            SelectionChanged="PageBox_Changed" AutomationProperties.Name="Chọn trang" />
+                  <Button x:Name="NextPageButton" Content="›" Classes="page" Click="NextPage_Click" AutomationProperties.Name="Trang sau" />
+                </StackPanel>
               </Grid>
             </Border>
-
-            <!-- Right: detail -->
-            <ScrollViewer x:Name="AccountDetailPane" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-              <StackPanel Margin="20,16,20,16">
-                <ProgressBar x:Name="WorkProgress" Height="3" Margin="0,0,0,10" Foreground="#8864BD" Background="#EFE7F6" BorderThickness="0" IsVisible="False" />
-                <Border x:Name="DetailEmptyState" Classes="card" Padding="28,40">
-                  <StackPanel HorizontalAlignment="Center" MaxWidth="430">
-                    <Image Source="/Assets/cookie.png" Width="46" Height="46" HorizontalAlignment="Center" RenderOptions.BitmapInterpolationMode="None" />
-                    <TextBlock Text="Cho mượn tài khoản, không cần đưa mật khẩu" FontSize="17" FontWeight="Bold" Foreground="#3E2E55" TextAlignment="Center" Margin="0,16,0,0" />
-                    <TextBlock Text="Thêm tài khoản Minecraft vào app, rồi chỉ gửi mã NFA cho người mượn. Mã tự hết hạn và không đổi được mật khẩu Microsoft."
-                               FontSize="12" Foreground="#8C7D9E" TextAlignment="Center" LineHeight="19" Margin="0,8,0,22" />
-                    <Button Classes="primary" Content="🔑   Đăng nhập Microsoft" Click="MicrosoftLogin_Click" Padding="16,10" Margin="0,0,0,8" HorizontalAlignment="Stretch" />
-                    <Button Content="🍪   Nhập cookie" Click="OpenCookieImport_Click" Padding="16,10" Margin="0,0,0,8" HorizontalAlignment="Stretch" />
-                    <Button Content="🔁   Nhập refresh token" Click="OpenRefreshImport_Click" Padding="16,10" IsVisible="False" HorizontalAlignment="Stretch" />
-                  </StackPanel>
-                </Border>
-                <StackPanel x:Name="DetailContent" IsVisible="False">
-                  <Border Classes="card" Margin="0,0,0,12">
+          </Grid>
+          <ScrollViewer x:Name="AccountDetailPane" Grid.Row="1" IsVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Margin="22,16">
+                <Button x:Name="BackToGalleryButton" Content="‹   Tất cả tài khoản" Click="BackToGallery_Click" HorizontalAlignment="Left" Margin="0,0,0,12" />
+                <StackPanel x:Name="DetailContent">
+                  <Border Classes="card" Margin="0,0,0,12" Padding="14">
                     <StackPanel>
-                      <Grid Margin="0,0,0,14" ColumnDefinitions="Auto,*">
-                        <Border Width="52" Height="52" Background="#EDE2F7" CornerRadius="12" Margin="0,0,13,0" ClipToBounds="True" VerticalAlignment="Top">
+                      <Grid Margin="0,0,0,10" ColumnDefinitions="Auto,*">
+                        <Border Width="44" Height="44" Background="{DynamicResource MoonRaised}" CornerRadius="10" Margin="0,0,12,0" ClipToBounds="True" VerticalAlignment="Center">
                           <Grid>
-                            <TextBlock x:Name="ActiveInitialText" Text="✿" Foreground="#7A56A8" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Image x:Name="ActiveAvatarImage" Width="52" Height="52" RenderOptions.BitmapInterpolationMode="None" Stretch="UniformToFill" IsVisible="False" />
+                            <TextBlock x:Name="ActiveInitialText" Text="✿" Foreground="{DynamicResource MoonText}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image x:Name="ActiveAvatarImage" Width="44" Height="44" RenderOptions.BitmapInterpolationMode="None" Stretch="UniformToFill" IsVisible="False" />
                           </Grid>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                           <WrapPanel>
-                            <TextBlock x:Name="ActiveAccountTitle" Text="Chưa chọn tài khoản" FontSize="17" FontWeight="Bold" Foreground="#332845" Margin="0,0,8,4" />
-                            <Border x:Name="ActiveStatusBadge" Background="#EDF7EE" CornerRadius="6" Padding="7,2" VerticalAlignment="Center">
-                              <TextBlock x:Name="ActiveStatusText" Text="Sẵn sàng" FontSize="10" FontWeight="Bold" Foreground="#4E8C5C" />
+                            <TextBlock x:Name="ActiveAccountTitle" Text="Chưa chọn tài khoản" FontSize="23" FontWeight="Bold" Foreground="{DynamicResource MoonText}" Margin="0,0,8,2" />
+                            <Border x:Name="ActiveStatusBadge" Background="{DynamicResource MoonSuccessSurface}" CornerRadius="6" Padding="7,2" VerticalAlignment="Center" Margin="0,0,6,2">
+                              <TextBlock x:Name="ActiveStatusText" Text="Sẵn sàng" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MoonSuccess}" />
                             </Border>
-                            <Button Content="Sao chép tên" Click="CopyUsername_Click" Padding="7,3" FontSize="10" Margin="6,0,0,4" />
+                            <Border x:Name="ActiveTokenBadge" Background="{DynamicResource MoonInset}" CornerRadius="6" Padding="7,2" VerticalAlignment="Center" Margin="0,0,6,2">
+                              <TextBlock x:Name="ActiveTokenText" Text="" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MoonText}" />
+                            </Border>
+                            <Button Content="Sao chép tên" Click="CopyUsername_Click" Padding="7,2" FontSize="10" Margin="0,0,0,2" VerticalAlignment="Center" />
                           </WrapPanel>
-                          <TextBlock x:Name="ActiveAccountSubtitle" Text="" FontSize="11" Foreground="#8C7D9E" Margin="0,4,0,0" />
+                          <TextBlock x:Name="ActiveAccountSubtitle" Text="" FontSize="11" Foreground="{DynamicResource MoonMuted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                       </Grid>
-                      <Button x:Name="CopyTokenButton" Classes="primary" Click="CopyToken_Click" IsEnabled="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                              Padding="14,11" ToolTip.Tip="Sao chép mã NFA (Minecraft Access Token) để gửi cho người mượn">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock Text="📋  Sao chép mã NFA" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                          <TextBlock Grid.Column="1" Text="Ctrl+V để dán" FontSize="10" Opacity="0.8" VerticalAlignment="Center" />
-                        </Grid>
-                      </Button>
-                      <WrapPanel Margin="0,10,0,0">
-                        <Button x:Name="RefreshButton" Content="⚡ Làm mới" Click="RefreshCurrent_Click" Background="#EDE4F7" Foreground="#6F4FA6" Padding="11,7" FontSize="11"
+                      <WrapPanel>
+                        <Button x:Name="ConnectGameButton" Classes="primary" Content="Đổi trong game" Click="ConnectGame_Click" MinHeight="44" Padding="14,7" FontSize="12"
+                                IsEnabled="False" Margin="0,0,6,6" ToolTip.Tip="Đổi tài khoản đang đăng nhập trong game đang mở, không cần mod" />
+                        <Button x:Name="CopyTokenButton" Content="Sao chép NFA" Click="CopyToken_Click" IsEnabled="False" MinHeight="44" Padding="14,7" FontSize="12"
+                                FontWeight="SemiBold" Margin="0,0,6,6" ToolTip.Tip="Sao chép mã NFA của tài khoản này" />
+                        <Button x:Name="RefreshButton" Content="⚡ Làm mới" Click="RefreshCurrent_Click" Background="{DynamicResource MoonRaised}" Foreground="{DynamicResource MoonText}" Padding="11,7" FontSize="11"
                                 IsEnabled="False" Margin="0,0,6,6" ToolTip.Tip="Lấy mã NFA mới cho tài khoản này" />
                         <Button x:Name="ExportCookieButton" Content="📤 Xuất cookie" Click="ExportCookie_Click" Padding="11,7" FontSize="11" IsEnabled="False" Margin="0,0,6,6" />
                         <Button x:Name="DeleteButton" Classes="danger" Content="🗑 Xóa" Click="DeleteCurrent_Click" Padding="11,7" FontSize="11" IsEnabled="False" Margin="0,0,0,6" />
                       </WrapPanel>
-                      <StackPanel Margin="0,12,0,0">
-                        <Grid Margin="0,0,0,12" x:Name="IdentityFields">
-                          <StackPanel>
-                            <TextBlock Text="UUID NGƯỜI CHƠI" Classes="section" />
-                            <Grid ColumnDefinitions="*,Auto">
-                              <TextBox x:Name="UuidField" Text="Sẽ hiển thị khi chọn tài khoản" Classes="readonly" />
-                              <Button Grid.Column="1" Content="Sao chép" Click="CopyUuid_Click" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="6,0,0,0"
-                                      Background="#EAE0F2" Foreground="#6C4EA3" Padding="7,3" FontSize="10" />
-                            </Grid>
-                          </StackPanel>
-                        </Grid>
-                        <Grid Margin="0,0,0,5" ColumnDefinitions="*,Auto">
-                          <TextBlock Text="MÃ NFA (MINECRAFT ACCESS TOKEN)" Classes="section" Margin="0" VerticalAlignment="Center" />
-                          <CheckBox x:Name="RevealToken" Grid.Column="1" Content="Hiện mã" HorizontalAlignment="Right" FontSize="11" Foreground="#88739E" IsEnabled="False"
-                                    IsCheckedChanged="RevealToken_Changed" />
-                        </Grid>
-                        <Grid MinHeight="44">
-                          <Border Background="#F9F7FC" CornerRadius="8" BorderBrush="#EAE2F2" BorderThickness="1" />
-                          <TextBlock x:Name="TokenPlaceholder" Text="Chưa có mã (chọn hoặc làm mới tài khoản)" Foreground="#A595B5" FontSize="11" VerticalAlignment="Center" Margin="11,0" />
-                          <TextBox x:Name="TokenPassword" Classes="readonly bare" PasswordChar="●" Padding="11,8" Foreground="#584275" FontSize="12" IsVisible="False"
-                                   IsHitTestVisible="False" Focusable="False" />
-                          <TextBox x:Name="TokenField" Classes="readonly" IsVisible="False" MinHeight="44" MaxHeight="110" TextWrapping="Wrap"
-                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Hidden"
-                                   ToolTip.Tip="Mã dài tự xuống dòng. Cuộn trong ô để xem thêm; Ctrl+A để chọn toàn bộ." />
-                        </Grid>
-                      </StackPanel>
+                      <Grid Margin="0,6,0,0" ColumnDefinitions="Auto,*,Auto">
+                        <TextBlock Text="UUID" Classes="section" Margin="0,0,10,0" VerticalAlignment="Center" />
+                        <TextBox x:Name="UuidField" Grid.Column="1" Text="Sẽ hiển thị khi chọn tài khoản" Classes="readonly" Padding="8,4" FontSize="11" />
+                        <Button Grid.Column="2" Content="Sao chép" Click="CopyUuid_Click" VerticalAlignment="Center" Margin="6,0,0,0"
+                                Background="{DynamicResource MoonRaised}" Foreground="{DynamicResource MoonText}" Padding="7,3" FontSize="10" />
+                      </Grid>
                     </StackPanel>
                   </Border>
                   <Grid Margin="0,0,0,4" ColumnDefinitions="*,12,*">
                     <Border Classes="card" Padding="14">
                       <StackPanel>
-                        <TextBlock Text="TAG PHÂN LOẠI" Classes="section" />
+                        <TextBlock Text="Tag phân loại" Classes="panelTitle" />
                         <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
                           <WrapPanel x:Name="TagChipsPanel" Margin="0,2,0,0" />
                         </ScrollViewer>
                         <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto">
                           <TextBox x:Name="TagInputBox" Classes="input" Padding="9,6" FontSize="11" MaxLength="24" ToolTip.Tip="Nhập tên tag rồi nhấn Enter" KeyDown="TagInput_KeyDown" />
-                          <Button x:Name="AddTagButton" Grid.Column="1" Content="+ Tag" Click="AddTag_Click" Background="#EAE0F2" Foreground="#6C4EA3" Padding="10,6" FontSize="11" Margin="6,0,0,0" IsEnabled="False" />
+                          <Button x:Name="AddTagButton" Grid.Column="1" Content="+ Tag" Click="AddTag_Click" Background="{DynamicResource MoonRaised}" Foreground="{DynamicResource MoonText}" Padding="10,6" FontSize="11" Margin="6,0,0,0" IsEnabled="False" />
                         </Grid>
                         <WrapPanel x:Name="TagSuggestionsPanel" Margin="0,8,0,0" IsVisible="False" />
                       </StackPanel>
@@ -536,57 +490,44 @@
                     <Border Grid.Column="2" Classes="card" Padding="14"
                             ToolTip.Tip="Thống kê cookie đăng nhập Microsoft/Xbox/Minecraft. Mốc gần nhất không phải hạn chung của tài khoản; cookie có thể bị thu hồi trước hạn. Hạn token Minecraft được tính riêng.">
                       <StackPanel>
-                        <TextBlock Text="COOKIE ĐĂNG NHẬP" Classes="section" />
-                        <TextBlock x:Name="CookieSummaryText" Text="Chưa có thông tin cookie" FontSize="12" Foreground="#806691" Margin="0,2,0,0" />
-                        <TextBlock x:Name="CookieExpiryText" Text="Chọn tài khoản để xem hạn cookie." FontSize="11" Foreground="#AA93B7" Margin="0,6,0,0" />
+                        <TextBlock Text="Cookie đăng nhập" Classes="panelTitle" />
+                        <TextBlock x:Name="CookieSummaryText" Text="Chưa có thông tin cookie" FontSize="12" Foreground="{DynamicResource MoonMuted}" Margin="0,2,0,0" />
+                        <TextBlock x:Name="CookieExpiryText" Text="Chọn tài khoản để xem hạn cookie." FontSize="11" Foreground="{DynamicResource MoonMuted}" Margin="0,6,0,0" />
                       </StackPanel>
                     </Border>
                   </Grid>
                 </StackPanel>
               </StackPanel>
-            </ScrollViewer>
-          </Grid>
+          </ScrollViewer>
         </Grid>
 
         <!-- VIEW 2: PROXY MANAGER -->
-        <Grid x:Name="ProxyView" IsVisible="False" RowDefinitions="Auto,*,Auto">
-          <Border Background="#FFFFFF" BorderBrush="#EAE0F2" BorderThickness="0,0,0,1" Padding="18,12">
-            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
-              <StackPanel VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <TextBlock Text="PROXY · LÀM MỚI ĐA LUỒNG" FontSize="15" FontWeight="Bold" Foreground="#3E2E55" Margin="0,0,8,0" />
-                  <Border Background="#E6DAF2" CornerRadius="8" Padding="6,1" VerticalAlignment="Center">
-                    <TextBlock x:Name="ProxyTotalCountText" Text="0 proxy" FontSize="10" FontWeight="Bold" Foreground="#7756A8" />
-                  </Border>
-                </StackPanel>
-                <TextBlock Text="Proxy giúp làm mới mã NFA của nhiều tài khoản nhanh hơn: mỗi proxy chạy một luồng riêng, nên app làm mới đa luồng thay vì lần lượt từng tài khoản."
-                           FontSize="11" Foreground="#7D6B91" Margin="0,3,0,0" />
-                <TextBlock x:Name="ProxyBenefitText" Text="Chưa có proxy: app dùng IP máy, làm mới từng tài khoản một." FontSize="11" FontWeight="SemiBold" Foreground="#6C4CA7" Margin="0,4,0,0" />
-                <TextBlock Text="Định dạng: host:port:user:pass (mặc định SOCKS5). Proxy HTTP thêm tiền tố http://." FontSize="10.5" Foreground="#9281A4" Margin="0,3,0,0" />
-              </StackPanel>
-              <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0">
-                <Button x:Name="OpenProxyAddButton" Classes="primary" Content="+ Thêm proxy" Click="OpenProxyAdd_Click" Margin="0,0,8,6" />
-                <Button x:Name="TestAllProxiesBtn" Classes="primary" Content="⚡ Kiểm tra tất cả" Click="TestAllProxies_Click" Padding="12,7" Margin="0,0,8,6" />
-                <Button Classes="danger" Content="🧹 Xóa proxy dead" Click="DeleteDeadProxies_Click" Padding="10,7" Margin="0,0,8,6" ToolTip.Tip="Xóa các proxy kiểm tra bị lỗi / dead" />
-                <Button Classes="danger" Content="🗑 Xóa tất cả" Click="ClearAllProxies_Click" Padding="10,7" Margin="0,0,8,6" />
-              </WrapPanel>
-            </Grid>
-          </Border>
-          <Grid Grid.Row="1" Margin="18,14,18,12" x:Name="ProxyWorkspace">
+        <Grid x:Name="ProxyView" IsVisible="False" RowDefinitions="Auto,Auto,*">
+          <Border Classes="banner"><Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="12"><TextBlock Classes="bannerTitle" Text="Kết nối proxy" />
+              <TextBlock Classes="bannerMeta" x:Name="ProxyTotalCountText" VerticalAlignment="Center" /></StackPanel>
+            <Button x:Name="OpenProxyAddButton" Grid.Column="1" Classes="onBanner" Content="+   Thêm proxy" Click="OpenProxyAdd_Click" VerticalAlignment="Center" />
+          </Grid></Border>
+          <WrapPanel Grid.Row="1" Margin="22,14,22,4">
+            <Button x:Name="TestAllProxiesBtn" Content="Kiểm tra tất cả" Click="TestAllProxies_Click" Margin="0,0,6,4" />
+            <Button Content="Xóa proxy lỗi" Click="DeleteDeadProxies_Click" Margin="0,0,6,4" />
+            <Button Classes="danger" Content="Xóa tất cả…" Click="ClearAllProxies_Click" Margin="0,0,0,4" />
+          </WrapPanel>
+          <Grid Grid.Row="2" Margin="22,4,22,14" x:Name="ProxyWorkspace">
             <Border Classes="card" Padding="14" x:Name="ProxyListCard">
               <Grid RowDefinitions="Auto,*">
                 <Grid Margin="0,0,0,10" ColumnDefinitions="*,Auto">
-                  <TextBlock Text="DANH SÁCH PROXY ĐÃ LƯU" Classes="section" Margin="0" />
-                  <TextBlock x:Name="ProxyLiveSummaryText" Grid.Column="1" Text="0 hoạt động" FontSize="11" Foreground="#4E8C5C" FontWeight="SemiBold" />
+                  <TextBlock Text="Proxy đã lưu" Classes="panelTitle" Margin="0" />
+                  <TextBlock x:Name="ProxyLiveSummaryText" Grid.Column="1" Text="0 hoạt động" FontSize="11" Foreground="{DynamicResource MoonSuccess}" FontWeight="SemiBold" />
                 </Grid>
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                   <StackPanel>
                     <StackPanel x:Name="ProxyListContainer" />
-                    <Border x:Name="EmptyProxyPlaceholder" Background="#FAF8FD" BorderBrush="#EFE7F6" BorderThickness="1" CornerRadius="12" Padding="14,32" Margin="0,10,0,0">
+                    <Border x:Name="EmptyProxyPlaceholder" Background="{DynamicResource MoonInset}" BorderBrush="{DynamicResource MoonBorder}" BorderThickness="1" CornerRadius="12" Padding="14,32" Margin="0,10,0,0">
                       <StackPanel HorizontalAlignment="Center">
                         <TextBlock Text="🌐" FontSize="30" HorizontalAlignment="Center" Margin="0,0,0,8" />
-                        <TextBlock Text="Chưa có proxy — thêm để lấy token nhanh hơn" FontWeight="SemiBold" Foreground="#7D6B91" HorizontalAlignment="Center" FontSize="12" />
-                        <TextBlock Text="Bấm “Thêm proxy” để nhập thủ công hoặc dán nhanh danh sách proxy." Foreground="#A393B4" FontSize="11" TextAlignment="Center" Margin="0,5,0,0" />
+                        <TextBlock Text="Chưa có proxy" FontWeight="SemiBold" Foreground="{DynamicResource MoonMuted}" HorizontalAlignment="Center" FontSize="12" />
+                        <TextBlock Text="Bấm “Thêm proxy” để nhập thủ công hoặc dán nhanh danh sách proxy." Foreground="{DynamicResource MoonMuted}" FontSize="11" TextAlignment="Center" Margin="0,5,0,0" />
                       </StackPanel>
                     </Border>
                   </StackPanel>
@@ -596,81 +537,66 @@
           </Grid>
         </Grid>
 
-        <Border x:Name="NoticeBorder" Grid.Row="1" Background="#F1EAF7" BorderBrush="#E7DDF0" BorderThickness="0,1,0,0" Padding="14,6">
+        <Border Grid.Row="1" Background="{DynamicResource MoonInset}" BorderBrush="{DynamicResource MoonBorder}" BorderThickness="0,1,0,0" Padding="14,6">
           <Grid ColumnDefinitions="Auto,*">
-            <TextBlock x:Name="NoticeIcon" Text="♡" FontSize="13" Foreground="#8565AD" Margin="0,0,7,0" VerticalAlignment="Center" />
-            <TextBlock x:Name="NoticeText" Grid.Column="1" Text="Chọn file cookie để bắt đầu. Bạn có thể xem quá trình xử lý trong mục Nhật ký." Foreground="#75618F" FontSize="11"
+            <TextBlock x:Name="NoticeIcon" Text="●" MinWidth="10" TextAlignment="Center" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MoonAccent}" Margin="0,0,7,0" VerticalAlignment="Center" />
+            <TextBlock x:Name="NoticeText" Grid.Column="1" Text="Sẵn sàng" Foreground="{DynamicResource MoonMuted}" FontSize="11"
                        VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Border>
 
         <!-- VIEW 3: LOGS -->
-        <Grid x:Name="LogsView" IsVisible="False" Margin="20,18,20,16" RowDefinitions="Auto,Auto,*,Auto">
-          <StackPanel>
-            <TextBlock Text="Nhật ký hoạt động" FontSize="23" FontWeight="SemiBold" Foreground="#59416F" />
-            <TextBlock x:Name="LogSessionText" FontSize="11" Foreground="#A08AAF" Margin="0,6,0,13" />
-            <WrapPanel>
-              <Button x:Name="ExportLogButton" Content="↓  Xuất log báo lỗi" Click="ExportLog_Click" Background="#8664B1" Foreground="White" Padding="14,9" FontSize="12" Margin="0,0,8,8" />
-              <Button Content="Thư mục log" Click="OpenLogsFolder_Click" Padding="12,9" FontSize="12" Margin="0,0,8,8" />
-              <Button Content="Xóa phiên này" Click="ClearLog_Click" Padding="12,9" FontSize="12" Background="#FAEFF4" Foreground="#B47A91" Margin="0,0,0,8" />
-            </WrapPanel>
-          </StackPanel>
-          <Border Grid.Row="2" Background="White" BorderBrush="#EAE0F2" BorderThickness="1" CornerRadius="14" Padding="6">
-            <Grid RowDefinitions="Auto,*">
-              <Expander x:Name="ImportResultsPanel" Header="Kết quả nhập file" IsExpanded="True" IsVisible="False" Margin="10,8,10,10" Foreground="#846497" FontSize="12"
-                        HorizontalAlignment="Stretch">
-                <ScrollViewer MaxHeight="210" VerticalScrollBarVisibility="Auto">
-                  <StackPanel x:Name="ImportResultsList" Margin="0,8,0,0" />
-                </ScrollViewer>
-              </Expander>
-              <ScrollViewer x:Name="LogScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel x:Name="LogEntries" />
-              </ScrollViewer>
-            </Grid>
+        <Grid x:Name="LogsView" IsVisible="False" RowDefinitions="Auto,*">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" Margin="22,12,22,10">
+            <TextBlock x:Name="LogSessionText" Classes="panelTitle" VerticalAlignment="Center" />
+            <Button x:Name="ExportLogButton" Grid.Column="1" Classes="primary" Content="Xuất nhật ký" Click="ExportLog_Click" Height="36" />
+            <Button Grid.Column="2" Content="Mở thư mục" Click="OpenLogsFolder_Click" Height="36" />
+            <Button Grid.Column="3" Content="Xóa phiên" Click="ClearLog_Click" Classes="danger" Height="36" />
+          </Grid>
+          <Border Grid.Row="1" Classes="card" Margin="22,0,22,12" Padding="8">
+            <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="LogEntries" />
+            </ScrollViewer>
           </Border>
-          <TextBlock x:Name="LogStatusText" Grid.Row="3" Foreground="#A38EB3" FontSize="10" Margin="3,12,3,0"
-                     Text="Lưu tối đa 10 phiên gần nhất trên máy. Bạn có thể xuất tệp để đính kèm khi báo lỗi." />
         </Grid>
       </Grid>
-    </Grid>
-
     <!-- Author card -->
-    <Grid x:Name="AuthorOverlay" Grid.RowSpan="2" ZIndex="100" Background="#66352B43" IsVisible="False" PointerPressed="AuthorBackdrop_MouseDown"
+    <Grid x:Name="AuthorOverlay" Grid.RowSpan="2" ZIndex="100" Background="#80404B55" IsVisible="False" PointerPressed="AuthorBackdrop_MouseDown"
           KeyboardNavigation.TabNavigation="Cycle">
-      <Border Width="360" Margin="20" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#FFFCFF" CornerRadius="24" BorderBrush="#E9DDF2" BorderThickness="1"
-              BoxShadow="0 8 32 0 #38362241">
+      <Border Width="360" Margin="20" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource MoonSurface}" CornerRadius="24" BorderBrush="{DynamicResource MoonBorder}" BorderThickness="1"
+              BoxShadow="0 8 32 0 #65050A12">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel>
             <Grid Height="116">
-              <Border Background="#F1E6F9" CornerRadius="24,24,0,0" />
-              <TextBlock Text="✧" FontSize="34" Foreground="#C6A6DA" Margin="40,22,0,0" />
-              <TextBlock Text="♡" FontSize="28" Foreground="#D7A1BC" HorizontalAlignment="Right" Margin="0,45,43,0" />
-              <Ellipse Width="76" Height="76" Stroke="#FFFCFF" StrokeThickness="5" VerticalAlignment="Bottom" Margin="0,0,0,-22">
+              <Border Background="{DynamicResource MoonRaised}" CornerRadius="24,24,0,0" />
+              <TextBlock Text="✧" FontSize="34" Foreground="{DynamicResource MoonMuted}" Margin="40,22,0,0" />
+              <TextBlock Text="♡" FontSize="28" Foreground="{DynamicResource MoonDanger}" HorizontalAlignment="Right" Margin="0,45,43,0" />
+              <Ellipse Width="76" Height="76" Stroke="{DynamicResource MoonSurface}" StrokeThickness="5" VerticalAlignment="Bottom" Margin="0,0,0,-22">
                 <Ellipse.Fill><ImageBrush Source="/Assets/github-avatar.png" Stretch="UniformToFill" /></Ellipse.Fill>
               </Ellipse>
               <Button x:Name="AuthorCloseButton" Content="×" Click="CloseAuthor_Click" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0" Padding="0"
-                      Width="28" Height="28" Background="#FAF5FD" Foreground="#9579AA" FontSize="19" AutomationProperties.Name="Đóng giới thiệu tác giả" />
+                      Width="28" Height="28" Background="{DynamicResource MoonInset}" Foreground="{DynamicResource MoonMuted}" FontSize="19" AutomationProperties.Name="Đóng giới thiệu tác giả" />
             </Grid>
             <StackPanel Margin="27,34,27,24">
-              <TextBlock Text="Hi, tớ là GauCandy ✨" FontSize="21" FontWeight="SemiBold" Foreground="#59416F" TextAlignment="Center" />
-              <TextBlock Text="Một chiếc app nhỏ, được làm bằng chút tò mò và thật nhiều yêu thương." FontSize="12" Foreground="#9A85AA" TextAlignment="Center" Margin="0,10,0,14" LineHeight="20" />
-              <Border Background="#F6EEFB" CornerRadius="12" Padding="14,10" Margin="0,0,0,16" BorderBrush="#E5D3F2" BorderThickness="1">
+              <TextBlock Text="Hi, tớ là GauCandy ✨" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource MoonText}" TextAlignment="Center" />
+              <TextBlock Text="Một chiếc app nhỏ, được làm bằng chút tò mò và thật nhiều yêu thương." FontSize="12" Foreground="{DynamicResource MoonMuted}" TextAlignment="Center" Margin="0,10,0,14" LineHeight="20" />
+              <Border Background="{DynamicResource MoonInset}" CornerRadius="12" Padding="14,10" Margin="0,0,0,16" BorderBrush="{DynamicResource MoonBorder}" BorderThickness="1">
                 <StackPanel>
                   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
                     <TextBlock Text="👑" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
-                    <TextBlock Text="Special thanks to JerTran (Discord)" FontSize="12" FontWeight="Bold" Foreground="#6C4CA7" VerticalAlignment="Center" />
+                    <TextBlock Text="Special thanks to JerTran (Discord)" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource MoonText}" VerticalAlignment="Center" />
                   </StackPanel>
-                  <TextBlock Text="Người tiên phong tài trợ đặt nền móng cho dự án" FontSize="11" Foreground="#8A73A0" TextAlignment="Center" />
+                  <TextBlock Text="Người tiên phong tài trợ đặt nền móng cho dự án" FontSize="11" Foreground="{DynamicResource MoonMuted}" TextAlignment="Center" />
                 </StackPanel>
               </Border>
-              <Border Background="#FFF4E5" CornerRadius="14" Padding="18,15" BorderBrush="#F5DEC0" BorderThickness="1">
+              <Border Background="{DynamicResource MoonWarningSurface}" CornerRadius="14" Padding="18,15" BorderBrush="{DynamicResource MoonWarning}" BorderThickness="1">
                 <StackPanel>
-                  <TextBlock Text="Nếu thấy app thật tuyệt vời thì tặng tớ 1 star nhó ♡" FontSize="14" FontWeight="SemiBold" Foreground="#AE753B" TextAlignment="Center" LineHeight="22" />
-                  <Button Content="✦   Tặng tớ 1 star" Click="StarRepo_Click" Background="#E7B477" Foreground="#FFFFFF" Margin="0,13,0,0" Padding="14,10" FontSize="13" HorizontalAlignment="Stretch" />
+                  <TextBlock Text="Nếu thấy app thật tuyệt vời thì tặng tớ 1 star nhó ♡" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource MoonWarning}" TextAlignment="Center" LineHeight="22" />
+                  <Button Content="✦   Tặng tớ 1 star" Click="StarRepo_Click" Background="{DynamicResource MoonWarning}" Foreground="{DynamicResource MoonOnAccent}" Margin="0,13,0,0" Padding="14,10" FontSize="13" HorizontalAlignment="Stretch" />
                 </StackPanel>
               </Border>
-              <Button Content="Ghé GitHub của tớ ↗" Click="GitHubCredit_Click" Background="Transparent" Foreground="#9A7CAE" FontSize="11" Margin="0,12,0,0" Padding="8,6" HorizontalAlignment="Center" />
-              <TextBlock x:Name="AuthorVersionText" Text="v1.0.1  ·  AGPL-3.0" FontSize="9" Foreground="#BEACC9" TextAlignment="Center" Margin="0,10,0,0" />
+              <Button Content="Ghé GitHub của tớ ↗" Click="GitHubCredit_Click" Background="Transparent" Foreground="{DynamicResource MoonMuted}" FontSize="11" Margin="0,12,0,0" Padding="8,6" HorizontalAlignment="Center" />
+              <TextBlock x:Name="AuthorVersionText" Text="v1.0.1  ·  AGPL-3.0" FontSize="9" Foreground="{DynamicResource MoonMuted}" TextAlignment="Center" Margin="0,10,0,0" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
@@ -678,12 +604,12 @@
     </Grid>
 
     <!-- Drag & drop hint -->
-    <Border x:Name="DropOverlay" Grid.RowSpan="2" ZIndex="90" Background="#E6F0E8F8" IsVisible="False" IsHitTestVisible="False">
-      <Border Width="420" Height="200" CornerRadius="20" Background="#FBF8FE" BorderBrush="#B697D6" BorderThickness="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+    <Border x:Name="DropOverlay" Grid.RowSpan="2" ZIndex="90" Background="#DD303436" IsVisible="False" IsHitTestVisible="False">
+      <Border Width="420" Height="200" CornerRadius="20" Background="{DynamicResource MoonInset}" BorderBrush="{DynamicResource MoonAccent}" BorderThickness="2" HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
           <TextBlock Text="🍪" FontSize="46" HorizontalAlignment="Center" />
-          <TextBlock Text="Thả file cookie vào đây" FontSize="17" FontWeight="Bold" Foreground="#5E3D8E" HorizontalAlignment="Center" Margin="0,10,0,0" />
-          <TextBlock Text="Hỗ trợ .txt, .json, .cookies" FontSize="12" Foreground="#9281A4" HorizontalAlignment="Center" Margin="0,4,0,0" />
+          <TextBlock Text="Thả file cookie vào đây" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource MoonText}" HorizontalAlignment="Center" Margin="0,10,0,0" />
+          <TextBlock Text="Hỗ trợ .txt, .json, .cookies" FontSize="12" Foreground="{DynamicResource MoonMuted}" HorizontalAlignment="Center" Margin="0,4,0,0" />
         </StackPanel>
       </Border>
     </Border>
@@ -692,16 +618,16 @@
     <Grid x:Name="ImportOverlay" Classes="backdrop" ZIndex="176" KeyboardNavigation.TabNavigation="Cycle">
       <Border Classes="dialog" Width="470">
         <StackPanel Margin="26,22,26,24">
-          <TextBlock x:Name="ImportTitle" Text="Nhập cookie" FontSize="22" FontWeight="SemiBold" Foreground="#59416F" />
-          <TextBlock x:Name="ImportDescription" Text="" FontSize="12" Foreground="#95819F" LineHeight="20" Margin="0,8,0,12" />
+          <TextBlock x:Name="ImportTitle" Text="Nhập cookie" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource MoonText}" />
+          <TextBlock x:Name="ImportDescription" Text="" FontSize="12" Foreground="{DynamicResource MoonMuted}" LineHeight="20" Margin="0,8,0,12" />
           <TextBox x:Name="ImportInput" Classes="input" AcceptsReturn="True" TextWrapping="NoWrap" Height="130" VerticalContentAlignment="Top" FontSize="11" Padding="9,8"
                    ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" />
-          <TextBlock x:Name="ImportWarning" Text="" FontSize="10.5" Foreground="#B47A91" Margin="0,10,0,0" />
+          <TextBlock x:Name="ImportWarning" Text="" FontSize="10.5" Foreground="{DynamicResource MoonDanger}" Margin="0,10,0,0" />
           <Grid Margin="0,16,0,0" ColumnDefinitions="*,8,*,8,*,8,*">
-            <Button Content="Hủy" Click="ImportCancel_Click" Background="#F0E8F7" Foreground="#85639F" Padding="8,10" HorizontalAlignment="Stretch" />
-            <Button x:Name="ImportFileButton" Grid.Column="2" Content="📄 File…" Click="ImportChooseFile_Click" Background="#EAE0F2" Foreground="#6C4EA3" Padding="8,10"
+            <Button Content="Hủy" Click="ImportCancel_Click" Background="{DynamicResource MoonInset}" Foreground="{DynamicResource MoonMuted}" Padding="8,10" HorizontalAlignment="Stretch" />
+            <Button x:Name="ImportFileButton" Grid.Column="2" Content="📄 File…" Click="ImportChooseFile_Click" Background="{DynamicResource MoonRaised}" Foreground="{DynamicResource MoonText}" Padding="8,10"
                     HorizontalAlignment="Stretch" ToolTip.Tip="Chọn file cookie (.txt / .json / .cookies)" />
-            <Button Grid.Column="4" Content="📋 Dán" Click="ImportPaste_Click" Background="#EAE0F2" Foreground="#6C4EA3" Padding="8,10" HorizontalAlignment="Stretch" />
+            <Button Grid.Column="4" Content="📋 Dán" Click="ImportPaste_Click" Background="{DynamicResource MoonRaised}" Foreground="{DynamicResource MoonText}" Padding="8,10" HorizontalAlignment="Stretch" />
             <Button Grid.Column="6" Classes="primary" Content="Nhập" Click="ImportApply_Click" Padding="8,10" HorizontalAlignment="Stretch" />
           </Grid>
         </StackPanel>
@@ -713,16 +639,42 @@
       <Border Classes="dialog" Width="410">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="26,22,26,24">
-            <TextBlock x:Name="TagOverlayTitle" Text="Gắn tag" FontSize="22" FontWeight="SemiBold" Foreground="#59416F" />
-            <TextBlock Text="Nhập tên tag (nhiều tag cách nhau bằng dấu phẩy). Tag có sẵn bấm để chọn nhanh." FontSize="12" Foreground="#95819F" LineHeight="20" Margin="0,8,0,12" />
+            <TextBlock x:Name="TagOverlayTitle" Text="Gắn tag" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource MoonText}" />
+            <TextBlock Text="Nhập tên tag (nhiều tag cách nhau bằng dấu phẩy). Tag có sẵn bấm để chọn nhanh." FontSize="12" Foreground="{DynamicResource MoonMuted}" LineHeight="20" Margin="0,8,0,12" />
             <TextBox x:Name="TagOverlayInput" Classes="input" Padding="9,8" FontSize="12" KeyDown="TagOverlayInput_KeyDown" />
             <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
               <WrapPanel x:Name="TagOverlaySuggestions" Margin="0,10,0,0" />
             </ScrollViewer>
             <Grid Margin="0,18,0,0" ColumnDefinitions="*,8,*,8,*">
-              <Button Content="Hủy" Click="TagOverlayCancel_Click" Background="#F0E8F7" Foreground="#85639F" Padding="10,10" HorizontalAlignment="Stretch" />
-              <Button Grid.Column="2" Content="Gỡ tag" Click="TagOverlayRemove_Click" Background="#FAEFF4" Foreground="#B47A91" Padding="10,10" HorizontalAlignment="Stretch" />
+              <Button Content="Hủy" Click="TagOverlayCancel_Click" Background="{DynamicResource MoonInset}" Foreground="{DynamicResource MoonMuted}" Padding="10,10" HorizontalAlignment="Stretch" />
+              <Button Grid.Column="2" Content="Gỡ tag" Click="TagOverlayRemove_Click" Background="{DynamicResource MoonDangerSurface}" Foreground="{DynamicResource MoonDanger}" Padding="10,10" HorizontalAlignment="Stretch" />
               <Button Grid.Column="4" Classes="primary" Content="Gắn tag" Click="TagOverlayApply_Click" Padding="10,10" HorizontalAlignment="Stretch" />
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Connect account to a running game -->
+    <Grid x:Name="GameOverlay" Classes="backdrop" ZIndex="178" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Classes="dialog" Width="460">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="26,22,26,24">
+            <TextBlock Text="Chọn cửa sổ Minecraft" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource MoonText}" />
+            <TextBlock x:Name="GameOverlaySubtitle" Text="" FontSize="12" Foreground="{DynamicResource MoonMuted}" LineHeight="20" Margin="0,8,0,4" />
+            <TextBlock Text="Để game ở màn hình chính. Lần vào máy chủ tiếp theo sẽ dùng tài khoản đã chọn."
+                       FontSize="11.5" Foreground="{DynamicResource MoonMuted}" LineHeight="18" TextWrapping="Wrap" Margin="0,0,0,14" />
+
+            <TextBlock x:Name="GameStatusText" Text="" FontSize="12" Foreground="{DynamicResource MoonText}" TextWrapping="Wrap" IsVisible="False" Margin="0,0,0,10" />
+            <StackPanel x:Name="GameList" />
+            <ProgressBar x:Name="GameProgress" IsIndeterminate="True" IsVisible="False" Height="4" Margin="0,4,0,8" />
+            <Border x:Name="GameLogBorder" Background="{DynamicResource MoonInset}" CornerRadius="8" Padding="12,10" Margin="0,6,0,0" IsVisible="False">
+              <SelectableTextBlock x:Name="GameLogText" Text="" FontSize="11" Foreground="{DynamicResource MoonText}" TextWrapping="Wrap" />
+            </Border>
+
+            <Grid Margin="0,18,0,0" ColumnDefinitions="*,8,*">
+              <Button x:Name="GameRescanButton" Content="🔄 Tìm lại game" Click="GameRescan_Click" Background="{DynamicResource MoonRaised}" Foreground="{DynamicResource MoonText}" Padding="10,10" HorizontalAlignment="Stretch" />
+              <Button Grid.Column="2" x:Name="GameCloseButton" Classes="primary" Content="Đóng" Click="GameClose_Click" Padding="10,10" HorizontalAlignment="Stretch" />
             </Grid>
           </StackPanel>
         </ScrollViewer>
@@ -734,16 +686,16 @@
       <Border Classes="dialog" Width="410">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="26,22,26,24">
-            <TextBlock Text="Đăng nhập Microsoft" FontSize="22" FontWeight="SemiBold" Foreground="#59416F" />
-            <TextBlock x:Name="LoginInstructionText" Text="Đang lấy mã đăng nhập…" FontSize="13" Foreground="#95819F" LineHeight="21" Margin="0,10,0,14" />
-            <Border Background="#F4ECFA" BorderBrush="#DECDEE" BorderThickness="1" CornerRadius="14" Padding="12,16">
-              <SelectableTextBlock x:Name="LoginCodeText" Text="••••••••" FontSize="30" FontWeight="Bold" Foreground="#6C4CA7" HorizontalAlignment="Center" />
+            <TextBlock Text="Đăng nhập Microsoft" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource MoonText}" />
+            <TextBlock x:Name="LoginInstructionText" Text="Đang lấy mã đăng nhập…" FontSize="13" Foreground="{DynamicResource MoonMuted}" LineHeight="21" Margin="0,10,0,14" />
+            <Border Background="{DynamicResource MoonInset}" BorderBrush="{DynamicResource MoonBorder}" BorderThickness="1" CornerRadius="14" Padding="12,16">
+              <SelectableTextBlock x:Name="LoginCodeText" Text="••••••••" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource MoonText}" HorizontalAlignment="Center" />
             </Border>
-            <ProgressBar IsIndeterminate="True" Height="3" Margin="0,14,0,0" Foreground="#8864BD" Background="#EFE7F6" BorderThickness="0" />
-            <TextBlock x:Name="LoginStatusText" Text="Đang chờ bạn xác nhận trên trình duyệt…" FontSize="11" Foreground="#A18AAE" Margin="0,8,0,16" />
+            <ProgressBar IsIndeterminate="True" Height="3" Margin="0,14,0,0" Foreground="{DynamicResource MoonAccent}" Background="{DynamicResource MoonRaised}" BorderThickness="0" />
+            <TextBlock x:Name="LoginStatusText" Text="Đang chờ bạn xác nhận trên trình duyệt…" FontSize="11" Foreground="{DynamicResource MoonMuted}" Margin="0,8,0,16" />
             <Grid ColumnDefinitions="*,8,*,8,*">
-              <Button x:Name="LoginCancelButton" Content="Hủy" Click="CancelLogin_Click" Background="#F0E8F7" Foreground="#85639F" Padding="10,10" HorizontalAlignment="Stretch" />
-              <Button x:Name="LoginCopyButton" Grid.Column="2" Content="Sao chép mã" Click="CopyLoginCode_Click" Background="#EAE0F2" Foreground="#6C4EA3" Padding="10,10" IsEnabled="False" HorizontalAlignment="Stretch" />
+              <Button x:Name="LoginCancelButton" Content="Hủy" Click="CancelLogin_Click" Background="{DynamicResource MoonInset}" Foreground="{DynamicResource MoonMuted}" Padding="10,10" HorizontalAlignment="Stretch" />
+              <Button x:Name="LoginCopyButton" Grid.Column="2" Content="Sao chép mã" Click="CopyLoginCode_Click" Background="{DynamicResource MoonRaised}" Foreground="{DynamicResource MoonText}" Padding="10,10" IsEnabled="False" HorizontalAlignment="Stretch" />
               <Button x:Name="LoginOpenButton" Grid.Column="4" Classes="primary" Content="Mở trang" Click="OpenLoginPage_Click" Padding="10,10" IsEnabled="False" HorizontalAlignment="Stretch" />
             </Grid>
           </StackPanel>
@@ -757,18 +709,18 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="26,22,26,24">
             <Grid Margin="0,0,0,17">
-              <Border Width="48" Height="48" CornerRadius="15" Background="#FBEAF0" HorizontalAlignment="Left">
-                <Path Width="18" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#C47891" StrokeThickness="1.5"
+              <Border Width="48" Height="48" CornerRadius="15" Background="{DynamicResource MoonDangerSurface}" HorizontalAlignment="Left">
+                <Path Width="18" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource MoonDanger}" StrokeThickness="1.5"
                       Data="M0,3.5 H18 M6,3.5 V0.75 H12 V3.5 M2.5,3.5 L3.5,19.25 H14.5 L15.5,3.5 M7,8 V15.5 M11,8 V15.5" />
               </Border>
               <Button Content="×" Click="CancelConfirmation_Click" Width="28" Height="28" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Top"
-                      Background="#F4EEF8" Foreground="#A28AB4" FontSize="19" AutomationProperties.Name="Đóng xác nhận" />
+                      Background="{DynamicResource MoonInset}" Foreground="{DynamicResource MoonMuted}" FontSize="19" AutomationProperties.Name="Đóng xác nhận" />
             </Grid>
-            <TextBlock x:Name="ConfirmationTitle" Text="Xóa cookie này?" FontSize="22" FontWeight="SemiBold" Foreground="#59416F" />
-            <TextBlock x:Name="ConfirmationMessage" FontSize="13" Foreground="#95819F" LineHeight="22" Margin="0,11,0,23" />
+            <TextBlock x:Name="ConfirmationTitle" Text="Xóa cookie này?" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource MoonText}" />
+            <TextBlock x:Name="ConfirmationMessage" FontSize="13" Foreground="{DynamicResource MoonMuted}" LineHeight="22" Margin="0,11,0,23" />
             <Grid ColumnDefinitions="*,12,*">
-              <Button x:Name="ConfirmationCancelButton" Content="Giữ lại" Click="CancelConfirmation_Click" Background="#F0E8F7" Foreground="#85639F" Padding="15,11" HorizontalAlignment="Stretch" />
-              <Button x:Name="ConfirmationDeleteButton" Grid.Column="2" Content="Xóa cookie" Click="AcceptConfirmation_Click" Background="#C77D96" Foreground="White" Padding="15,11" HorizontalAlignment="Stretch" />
+              <Button x:Name="ConfirmationCancelButton" Content="Giữ lại" Click="CancelConfirmation_Click" Background="{DynamicResource MoonInset}" Foreground="{DynamicResource MoonMuted}" Padding="15,11" HorizontalAlignment="Stretch" />
+              <Button x:Name="ConfirmationDeleteButton" Grid.Column="2" Content="Xóa cookie" Click="AcceptConfirmation_Click" Background="{DynamicResource MoonDanger}" Foreground="{DynamicResource MoonOnAccent}" Padding="15,11" HorizontalAlignment="Stretch" />
             </Grid>
           </StackPanel>
         </ScrollViewer>
@@ -781,27 +733,27 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="27,24">
             <Grid Margin="0,0,0,17">
-              <Border Width="48" Height="48" CornerRadius="15" Background="#FFF0DD" HorizontalAlignment="Left">
-                <TextBlock Text="↑" FontSize="28" FontWeight="SemiBold" Foreground="#C58848" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Border Width="48" Height="48" CornerRadius="15" Background="{DynamicResource MoonWarningSurface}" HorizontalAlignment="Left">
+                <TextBlock Text="↑" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource MoonWarning}" HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
-              <TextBlock x:Name="UpdatePreviewLabel" Text="XEM THỬ" Foreground="#AE8ABA" FontWeight="SemiBold" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="False" />
+              <TextBlock x:Name="UpdatePreviewLabel" Text="XEM THỬ" Foreground="{DynamicResource MoonMuted}" FontWeight="SemiBold" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="False" />
             </Grid>
-            <TextBlock Text="Một phiên bản mới đã sẵn sàng" FontSize="22" FontWeight="SemiBold" Foreground="#59416F" />
-            <TextBlock x:Name="UpdateVersionText" Foreground="#B37C40" FontSize="12" FontWeight="SemiBold" Margin="0,9,0,13" />
-            <TextBlock x:Name="UpdateDescription" FontSize="12" Foreground="#95819F" LineHeight="21" />
-            <Border Background="#F7F1FA" CornerRadius="12" Padding="15" Margin="0,17,0,15">
+            <TextBlock Text="Một phiên bản mới đã sẵn sàng" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource MoonText}" />
+            <TextBlock x:Name="UpdateVersionText" Foreground="{DynamicResource MoonWarning}" FontSize="12" FontWeight="SemiBold" Margin="0,9,0,13" />
+            <TextBlock x:Name="UpdateDescription" FontSize="12" Foreground="{DynamicResource MoonMuted}" LineHeight="21" />
+            <Border Background="{DynamicResource MoonInset}" CornerRadius="12" Padding="15" Margin="0,17,0,15">
               <StackPanel>
-                <TextBlock Text="CÓ GÌ MỚI?" FontSize="10" FontWeight="SemiBold" Foreground="#A38AB4" Margin="0,0,0,9" />
+                <TextBlock Text="CÓ GÌ MỚI?" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MoonMuted}" Margin="0,0,0,9" />
                 <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto">
-                  <TextBlock x:Name="UpdateNotesText" FontSize="12" Foreground="#846C97" LineHeight="20" />
+                  <TextBlock x:Name="UpdateNotesText" FontSize="12" Foreground="{DynamicResource MoonMuted}" LineHeight="20" />
                 </ScrollViewer>
               </StackPanel>
             </Border>
-            <ProgressBar x:Name="UpdateDownloadBar" Height="5" Minimum="0" Maximum="100" Value="0" Foreground="#D5A068" Background="#F3E6D8" BorderThickness="0" IsVisible="False" />
-            <TextBlock x:Name="UpdateDownloadText" FontSize="11" Foreground="#A18AAE" Margin="0,10,0,16" LineHeight="18" />
+            <ProgressBar x:Name="UpdateDownloadBar" Height="5" Minimum="0" Maximum="100" Value="0" Foreground="{DynamicResource MoonWarning}" Background="{DynamicResource MoonWarningSurface}" BorderThickness="0" IsVisible="False" />
+            <TextBlock x:Name="UpdateDownloadText" FontSize="11" Foreground="{DynamicResource MoonMuted}" Margin="0,10,0,16" LineHeight="18" />
             <Grid ColumnDefinitions="Auto,12,*">
-              <Button x:Name="UpdateLaterButton" Content="Để sau" Click="UpdateLater_Click" Background="#F1EAF8" Foreground="#9171A7" Padding="18,11" />
-              <Button x:Name="InstallUpdateButton" Grid.Column="2" Content="Cập nhật và mở lại" Click="InstallUpdate_Click" Background="#C9945F" Foreground="White" Padding="16,11" HorizontalAlignment="Stretch" />
+              <Button x:Name="UpdateLaterButton" Content="Để sau" Click="UpdateLater_Click" Background="{DynamicResource MoonInset}" Foreground="{DynamicResource MoonMuted}" Padding="18,11" />
+              <Button x:Name="InstallUpdateButton" Grid.Column="2" Content="Cập nhật và mở lại" Click="InstallUpdate_Click" Background="{DynamicResource MoonWarning}" Foreground="{DynamicResource MoonOnAccent}" Padding="16,11" HorizontalAlignment="Stretch" />
             </Grid>
           </StackPanel>
         </ScrollViewer>
@@ -810,9 +762,9 @@
 
     <!-- Add proxy -->
     <Grid x:Name="ProxyAddOverlay" Classes="backdrop" ZIndex="185" KeyboardNavigation.TabNavigation="Cycle">
-      <Border Width="440" MaxHeight="650" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="#FFFCFF" BorderBrush="#E8DCEF" BorderThickness="1" CornerRadius="16">
+      <Border Width="440" MaxHeight="650" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{DynamicResource MoonSurface}" BorderBrush="{DynamicResource MoonBorder}" BorderThickness="1" CornerRadius="16">
         <Grid RowDefinitions="Auto,*">
-          <Border Background="Transparent" BorderBrush="#EAE0F2" BorderThickness="0,0,0,1" Padding="18,12">
+          <Border Background="Transparent" BorderBrush="{DynamicResource MoonBorder}" BorderThickness="0,0,0,1" Padding="18,12">
             <DockPanel>
               <Button DockPanel.Dock="Right" Content="×" Click="CloseProxyAdd_Click" Width="30" Height="30" Padding="0" AutomationProperties.Name="Đóng thêm proxy" />
               <TextBlock Text="Thêm proxy" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -822,7 +774,7 @@
             <Grid RowDefinitions="Auto,*,Auto">
               <StackPanel Margin="0,0,0,8">
                 <UniformGrid Columns="2" Margin="0,6,0,0">
-                  <Button x:Name="ProxyManualModeButton" Content="Nhập thủ công" Background="#DCCBEF" Click="ProxyManualMode_Click" Margin="0,0,4,0" Padding="6,8" HorizontalAlignment="Stretch" />
+                  <Button x:Name="ProxyManualModeButton" Content="Nhập thủ công" Background="{DynamicResource MoonSelected}" Click="ProxyManualMode_Click" Margin="0,0,4,0" Padding="6,8" HorizontalAlignment="Stretch" />
                   <Button x:Name="ProxyBulkModeButton" Content="Nhập nhanh" Click="ProxyBulkMode_Click" Padding="6,8" HorizontalAlignment="Stretch" />
                 </UniformGrid>
               </StackPanel>
@@ -836,27 +788,27 @@
                   </WrapPanel>
                   <TextBlock Text="Địa chỉ IP hoặc tên miền" Margin="0,0,0,5" />
                   <TextBox x:Name="ProxyHostInput" Classes="input" AutomationProperties.Name="Địa chỉ proxy" />
-                  <TextBlock Text="Ví dụ: 127.0.0.1 hoặc proxy.example.com" FontSize="10" Foreground="#8C7D9E" Margin="0,4,0,12" />
+                  <TextBlock Text="Ví dụ: 127.0.0.1 hoặc proxy.example.com" FontSize="10" Foreground="{DynamicResource MoonMuted}" Margin="0,4,0,12" />
                   <TextBlock Text="Cổng" Margin="0,0,0,5" />
                   <TextBox x:Name="ProxyPortInput" Classes="input" MaxLength="5" AutomationProperties.Name="Cổng proxy" />
-                  <TextBlock Text="Nhập cổng do nhà cung cấp proxy cung cấp." FontSize="10" Foreground="#8C7D9E" Margin="0,4,0,12" />
+                  <TextBlock Text="Nhập cổng do nhà cung cấp proxy cung cấp." FontSize="10" Foreground="{DynamicResource MoonMuted}" Margin="0,4,0,12" />
                   <TextBlock Text="Tên đăng nhập (nếu có)" Margin="0,0,0,5" />
                   <TextBox x:Name="ProxyUserInput" Classes="input" AutomationProperties.Name="Tên đăng nhập proxy" Margin="0,0,0,12" />
                   <TextBlock Text="Mật khẩu (nếu có)" Margin="0,0,0,5" />
                   <TextBox x:Name="ProxyPasswordInput" Classes="input" PasswordChar="●" AutomationProperties.Name="Mật khẩu proxy" />
-                  <TextBlock Text="Không yêu cầu xác thực? Để trống tên đăng nhập và mật khẩu." FontSize="10" Foreground="#8C7D9E" Margin="0,6,0,10" />
+                  <TextBlock Text="Không yêu cầu xác thực? Để trống tên đăng nhập và mật khẩu." FontSize="10" Foreground="{DynamicResource MoonMuted}" Margin="0,6,0,10" />
                   <Button Classes="primary" Content="+ Lưu proxy" Click="AddManualProxy_Click" Margin="0,0,0,8" HorizontalAlignment="Stretch" />
                 </StackPanel>
               </ScrollViewer>
               <DockPanel x:Name="ProxyBulkInput" Grid.Row="1" IsVisible="False">
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                  <TextBlock Text="Mỗi dòng một proxy. Thay địa chỉ, cổng và thông tin đăng nhập bằng dữ liệu của bạn." Foreground="#59416F" FontSize="12" Margin="0,0,0,6" />
-                  <Border Background="#F4EEF9" CornerRadius="8" Padding="10,8">
+                  <TextBlock Text="Mỗi dòng một proxy. Thay địa chỉ, cổng và thông tin đăng nhập bằng dữ liệu của bạn." Foreground="{DynamicResource MoonText}" FontSize="12" Margin="0,0,0,6" />
+                  <Border Background="{DynamicResource MoonInset}" CornerRadius="8" Padding="10,8">
                     <StackPanel>
                       <TextBlock Text="SOCKS5: proxy.example.com:1080" FontSize="11" />
                       <TextBlock Text="Có mật khẩu: proxy.example.com:1080:user:pass" FontSize="11" />
                       <TextBlock Text="HTTP: http://user:pass@proxy.example.com:8080" FontSize="11" />
-                      <TextBlock Text="Với HTTP hoặc HTTPS không cần đăng nhập, bỏ phần user:pass@. Dùng https:// nếu proxy yêu cầu HTTPS." Foreground="#59416F" FontSize="11" Margin="0,5,0,0" />
+                      <TextBlock Text="Với HTTP hoặc HTTPS không cần đăng nhập, bỏ phần user:pass@. Dùng https:// nếu proxy yêu cầu HTTPS." Foreground="{DynamicResource MoonText}" FontSize="11" Margin="0,5,0,0" />
                     </StackPanel>
                   </Border>
                 </StackPanel>

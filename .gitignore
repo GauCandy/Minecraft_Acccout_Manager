@@ -24,3 +24,7 @@ backup*/
 
 .checks/
 .wix/
+
+# Java agent build output
+agent/out/
+agent/*.jar

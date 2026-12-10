@@ -1,0 +1,5 @@
+Manifest-Version: 1.0
+Agent-Class: mam.agent.SessionAgent
+Can-Redefine-Classes: true
+Can-Retransform-Classes: true
+Main-Class: mam.agent.SessionInjector

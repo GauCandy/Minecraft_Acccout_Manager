@@ -9,6 +9,41 @@ using System.Text.RegularExpressions;
 
 namespace MinecraftSessionTool;
 
+// Shared by the account and proxy stores so a crash, full disk or brief file lock never wipes saved data.
+internal static class StorageFile
+{
+    private static readonly HashSet<string> Preserved = new(StringComparer.OrdinalIgnoreCase);
+
+    // Returns null when the file does not exist. Retries briefly when another program holds the file.
+    public static string? Read(string path)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { return File.Exists(path) ? File.ReadAllText(path) : null; }
+            catch (IOException) when (attempt < 4) { System.Threading.Thread.Sleep(60); }
+        }
+    }
+
+    // Write a temp file first and swap it in, so the real file is never left half-written.
+    public static void WriteAtomic(string path, string content)
+    {
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, content);
+        File.Move(temp, path, overwrite: true);
+    }
+
+    // The caller is about to start from an empty list; keep the unreadable file so the next save cannot erase it.
+    public static void PreserveUnreadable(string path)
+    {
+        lock (Preserved)
+        {
+            if (!Preserved.Add(path)) return;
+            try { if (File.Exists(path)) File.Copy(path, $"{path}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}.bak", overwrite: true); }
+            catch { }
+        }
+    }
+}
+
 public class SavedAccount
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -80,13 +115,13 @@ public static class CookieStore
     {
         try
         {
-            if (!File.Exists(AccountsFile)) return new List<SavedAccount>();
-            string json = File.ReadAllText(AccountsFile);
+            string? json = StorageFile.Read(AccountsFile);
             if (string.IsNullOrWhiteSpace(json)) return new List<SavedAccount>();
             return JsonSerializer.Deserialize<List<SavedAccount>>(json, JsonOptions) ?? new List<SavedAccount>();
         }
         catch
         {
+            StorageFile.PreserveUnreadable(AccountsFile);
             return new List<SavedAccount>();
         }
     }
@@ -102,7 +137,7 @@ public static class CookieStore
         {
             Directory.CreateDirectory(StorageDir);
             string json = JsonSerializer.Serialize(accounts, JsonOptions);
-            File.WriteAllText(AccountsFile, json);
+            StorageFile.WriteAtomic(AccountsFile, json);
         }
         catch { }
     }

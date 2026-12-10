@@ -18,6 +18,7 @@ internal static class DesktopChecks
             ("import", () => window.ShowPreview(0, "ImportOverlay")),
             ("author", () => window.ShowPreview(0, "AuthorOverlay")),
             ("proxy-add", () => window.ShowPreview(1, "ProxyAddOverlay")),
+            ("game", () => window.ShowPreview(0, "GameOverlay")),
         };
         foreach (var (name, show) in views)
         {
@@ -99,6 +100,22 @@ internal static class DesktopChecks
         catch (InvalidDataException) { rejected = true; }
         if (!rejected) throw new Exception("Truncated package accepted.");
         Console.WriteLine("PASS: Package download validates exact bytes, SHA256 and length with simulated transport.");
+        string store = Path.Combine(Path.GetTempPath(), "mam-store-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(store);
+        try
+        {
+            string file = Path.Combine(store, "accounts.json");
+            if (StorageFile.Read(file) != null) throw new Exception("Missing store file should read as null.");
+            StorageFile.WriteAtomic(file, "[1]");
+            StorageFile.WriteAtomic(file, "[2]");
+            if (StorageFile.Read(file) != "[2]" || File.Exists(file + ".tmp")) throw new Exception("Atomic store write mismatch.");
+            File.WriteAllText(file, "{broken");
+            StorageFile.PreserveUnreadable(file);
+            var backup = Directory.GetFiles(store, "accounts.json.unreadable-*.bak").SingleOrDefault();
+            if (backup == null || File.ReadAllText(backup) != "{broken") throw new Exception("Unreadable store was not preserved.");
+            Console.WriteLine("PASS: Store writes are atomic; an unreadable store is backed up before it can be overwritten.");
+        }
+        finally { Directory.Delete(store, true); }
         return 0;
     }
 

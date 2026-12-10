@@ -10,10 +10,11 @@ Bạn giữ tài khoản, chỉ gửi đi **mã NFA** (Minecraft Access Token): 
 - **📋 Quản lý nhiều tài khoản:** tích chọn để làm mới token, sao chép NFA hàng loạt.
 - **🏷 Tag & bộ lọc** để phân loại tài khoản.
 - **🌐 Proxy đa luồng:** giúp làm mới mã NFA nhanh hơn. N proxy thì làm mới N tài khoản cùng lúc thay vì lần lượt từng cái.
+- **🎮 Đưa tài khoản vào game đang mở:** chọn tài khoản, bấm **Đưa vào game**, app đổi tài khoản đang đăng nhập trong Minecraft đang chạy — lần vào server tiếp theo dùng tài khoản đó. **Không cần mod, không cần mở lại game.** Cần cài sẵn một bộ **JDK (Java 17 trở lên)** trên máy; dùng được với mọi phiên bản, cả bản thuần lẫn Fabric/Forge.
 
 ## Cách dùng
 
-1. Windows: chạy bộ cài `.msi`. Linux Mint 21/22 x64: mở bộ cài `_amd64.deb` bằng trình cài đặt phần mềm. Sau khi cài, mở **Minecraft Account Manager** từ menu ứng dụng.
+1. Windows: chạy bộ cài `.msi`. Linux Mint 21/22 x64: mở bộ cài `_amd64.deb`. Arch Linux x86_64: dùng `sudo pacman -U ./minecraft-account-manager-1.1.0-1-x86_64.pkg.tar.zst`. Sau khi cài, mở **Minecraft Account Manager** từ menu ứng dụng.
 2. Bấm **🔑 Đăng nhập Microsoft** và nhập mã trên trang Microsoft.
 3. Bấm **📋 Sao chép Token** rồi gửi cho người mượn. Hết hạn thì bấm **⚡ Làm mới Token**.
 
@@ -35,8 +36,14 @@ Tạo cả bộ cài Windows x64 và Linux Mint/Ubuntu x64 trên Windows (cần 
 
 Kết quả trong `publish/`:
 
-- `MinecraftAccountManager-1.0.6-win-x64.msi`: cài theo tài khoản Windows, có shortcut và mục gỡ cài đặt.
-- `MinecraftAccountManager_1.0.6_amd64.deb`: bộ cài Linux Mint 21/22 x64, kèm .NET runtime và mục menu ứng dụng.
+- `MinecraftAccountManager-1.1.0-win-x64.msi`: cài theo tài khoản Windows, có shortcut và mục gỡ cài đặt.
+- `MinecraftAccountManager_1.1.0_amd64.deb`: bộ cài Linux Mint 21/22 x64, kèm .NET runtime và mục menu ứng dụng.
+
+Đóng gói cùng bản Linux cho Arch Linux x86_64 bằng `dpkg-deb`, GNU `tar` và `zstd`:
+
+```sh
+sh packaging/build-arch.sh publish/MinecraftAccountManager_1.1.0_amd64.deb
+```
 
 Cả hai bản giữ dữ liệu trong `~/minecraft_cookie_manager/`; gỡ ứng dụng không xóa dữ liệu này. Không cần cài .NET riêng trên máy sử dụng. Linux cần các thư viện hệ thống được khai báo trong gói `.deb`; trình cài đặt giải quyết các phụ thuộc này.
 

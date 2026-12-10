@@ -105,12 +105,18 @@ public partial class MainWindow : Window
         };
     }
 
-    private static IBrush Brush(string color) => SolidColorBrush.Parse(color);
+    private static IBrush Brush(string resourceKey) => DesktopApp.ThemeBrush(resourceKey);
 
     private void WireWindowEvents()
     {
         // The title bar is ours on every OS: drag it like a native one, keep its buttons clickable.
         WindowDecorationProperties.SetElementRole(TitleBar, WindowDecorationsElementRole.TitleBar);
+        WindowDecorationProperties.SetElementRole(NavigationBar, WindowDecorationsElementRole.TitleBar);
+        WindowDecorationProperties.SetElementRole(NavCookieBtn, WindowDecorationsElementRole.User);
+        WindowDecorationProperties.SetElementRole(NavProxyBtn, WindowDecorationsElementRole.User);
+        WindowDecorationProperties.SetElementRole(NavLogsBtn, WindowDecorationsElementRole.User);
+        WindowDecorationProperties.SetElementRole(OpenFolderButton, WindowDecorationsElementRole.User);
+        WindowDecorationProperties.SetElementRole(AuthorButton, WindowDecorationsElementRole.User);
         WindowDecorationProperties.SetElementRole(CaptionButtons, WindowDecorationsElementRole.User);
         WindowDecorationProperties.SetElementRole(UpdateBadge, WindowDecorationsElementRole.User);
         WindowDecorationProperties.SetElementRole(VersionEggTarget, WindowDecorationsElementRole.User);
@@ -128,6 +134,8 @@ public partial class MainWindow : Window
 
         Closing += Window_Closing;
         LayoutRoot.SizeChanged += LayoutRoot_SizeChanged;
+        AccountsListContainer.SizeChanged += (_, e) =>
+            UpdateGalleryColumns(e.NewSize.Width);
         AddHandler(KeyDownEvent, Window_PreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(DragDrop.DragOverEvent, Window_DragOver);
         AddHandler(DragDrop.DragLeaveEvent, Window_DragLeave);
@@ -144,6 +152,8 @@ public partial class MainWindow : Window
     // Avalonia has no URL image source; fetch avatars once and reuse them.
     private static Task<Bitmap?> LoadAvatarAsync(string id, int size)
     {
+        if (AppContext.GetData("MinecraftAccountManager.PreviewDirectory") != null)
+            return Task.FromResult<Bitmap?>(null);
         var url = $"https://mc-heads.net/avatar/{Uri.EscapeDataString(id)}/{size}";
         lock (AvatarCache)
         {
@@ -347,11 +357,15 @@ public partial class MainWindow : Window
     }
     #endregion
     #region Navigation (Categories)
-    private void NavCookie_Click(object sender, PointerPressedEventArgs e) => SwitchCategory(isCookie: true);
+    private void NavCookie_Click(object sender, RoutedEventArgs e)
+    {
+        if (AccountDetailPane.IsVisible) SelectAccount(null);
+        SwitchCategory(isCookie: true);
+    }
 
-    private void NavProxy_Click(object sender, PointerPressedEventArgs e) => SwitchCategory(isCookie: false);
+    private void NavProxy_Click(object sender, RoutedEventArgs e) => SwitchCategory(isCookie: false);
 
-    private void NavLogs_Click(object sender, PointerPressedEventArgs e) => SwitchCategory(2);
+    private void NavLogs_Click(object sender, RoutedEventArgs e) => SwitchCategory(2);
 
     private void SwitchCategory(bool isCookie) => SwitchCategory(isCookie ? 0 : 1);
 
@@ -387,277 +401,23 @@ public partial class MainWindow : Window
     internal void ShowPreview(int category, string? overlay)
     {
         SwitchCategory(category);
-        foreach (var name in new[] { "ImportOverlay", "AuthorOverlay", "ProxyAddOverlay" })
+        foreach (var name in new[] { "ImportOverlay", "AuthorOverlay", "ProxyAddOverlay", "GameOverlay" })
             if (this.FindControl<Control>(name) is { } control) control.IsVisible = name == overlay;
         if (overlay == "ImportOverlay") ShowImport(ImportMode.Cookie);
+        if (overlay == "GameOverlay")
+        {
+            GameOverlaySubtitle.Text = "Tài khoản: Steve";
+            SetGameStatus("Đã thấy 1 game đang mở. Bấm để đưa tài khoản vào:");
+            GameList.Children.Clear();
+            GameList.Children.Add(new Button { Content = "🎮  Minecraft 1.21.11  ·  tiến trình 12345", Classes = { "primary" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 10, 12, 10), FontSize = 12 });
+        }
     }
 
     // Colours live in the "nav"/"selected" styles of MainWindow.axaml.
-    private static void SetNavState(Border border, bool selected) => border.Classes.Set("selected", selected);
+    private static void SetNavState(Button border, bool selected) => border.Classes.Set("selected", selected);
     #endregion
 
     #region Account Storage & List Rendering
-    private void ReloadAccountsList(string? selectId = null)
-    {
-        accounts = CookieStore.LoadAll();
-        foreach (var a in accounts) a.Tags ??= new();
-        // Bộ lọc không còn tag nào khớp, hoặc tài khoản cần chọn đang bị lọc ẩn → bỏ lọc.
-        if (tagFilter != null && !accounts.Any(a => HasTag(a, tagFilter))) tagFilter = null;
-        if (tagFilter != null && selectId != null && !accounts.Any(a => a.Id == selectId && HasTag(a, tagFilter))) tagFilter = null;
-        var visible = VisibleAccounts();
-        selectedIds.IntersectWith(visible.Select(a => a.Id));
-
-        AccountsCountText.Text = accounts.Count.ToString();
-        CategoryCookieCount.Text = accounts.Count.ToString();
-        AccountsListContainer.Children.Clear();
-
-        bool filtering = !string.IsNullOrWhiteSpace(searchTerm) || tagFilter != null;
-        EmptyAccountsPlaceholder.IsVisible = visible.Count == 0;
-        if (accounts.Count == 0)
-        {
-            EmptyListTitle.Text = "Chưa có tài khoản nào";
-            EmptyListHint.Text = "Bấm '+ Thêm tài khoản' ở góc trên, hoặc thả file cookie vào cửa sổ.";
-        }
-        else if (filtering)
-        {
-            EmptyListTitle.Text = "Không có tài khoản khớp";
-            EmptyListHint.Text = "Thử xóa từ khóa tìm kiếm hoặc bỏ lọc tag.";
-        }
-
-        SavedAccount? targetSelect = null;
-
-        foreach (var acc in visible)
-        {
-            if (selectId != null && acc.Id == selectId) targetSelect = acc;
-
-            var card = CreateAccountCard(acc);
-            AccountsListContainer.Children.Add(card);
-        }
-
-        RebuildTagFilter();
-        UpdateSelectionUI();
-
-        if (targetSelect != null)
-        {
-            SelectAccount(targetSelect);
-        }
-        else if (currentAccount != null && visible.Any(a => a.Id == currentAccount.Id))
-        {
-            SelectAccount(visible.First(a => a.Id == currentAccount.Id));
-        }
-        else if (visible.Count > 0)
-        {
-            SelectAccount(visible[0]);
-        }
-        else
-        {
-            SelectAccount(null);
-        }
-    }
-
-    private Border CreateAccountCard(SavedAccount acc)
-    {
-        bool isSelected = currentAccount != null && currentAccount.Id == acc.Id;
-
-        var card = new Border
-        {
-            Background = Brush(isSelected ? "#F4ECFA" : "#FFFFFF"),
-            BorderBrush = Brush(isSelected ? "#B697D6" : "#EBE3F2"),
-            BorderThickness = new Thickness(isSelected ? 1.5 : 1),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(10, 10, 10, 10),
-            Margin = new Thickness(0, 0, 0, 8),
-            Cursor = HandCursor,
-            Tag = acc
-        };
-
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var selectBox = new CheckBox
-        {
-            IsChecked = selectedIds.Contains(acc.Id),
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 1, 4, 0),
-            [ToolTip.TipProperty] = "Chọn tài khoản này"
-        };
-        selectBox.Click += (_, _) =>
-        {
-            if (selectBox.IsChecked == true) selectedIds.Add(acc.Id); else selectedIds.Remove(acc.Id);
-            UpdateSelectionUI();
-        };
-        Grid.SetColumn(selectBox, 0);
-        grid.Children.Add(selectBox);
-
-        // Avatar Skin Container
-        var avatarBorder = new Border
-        {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(8),
-            Background = Brush(isSelected ? "#EDE2F7" : "#F3EDF9"),
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 2, 10, 0),
-            ClipToBounds = true
-        };
-
-        var avatarGrid = new Grid();
-        var fallbackIcon = new TextBlock
-        {
-            Text = "👤",
-            FontSize = 16,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Brush("#8C72B2")
-        };
-        avatarGrid.Children.Add(fallbackIcon);
-
-        string skinId = !string.IsNullOrWhiteSpace(acc.Uuid) ? acc.Uuid : acc.Username;
-        if (!string.IsNullOrWhiteSpace(skinId))
-        {
-            var avatarImg = new Image { Width = 36, Height = 36, Stretch = Stretch.UniformToFill, IsVisible = false };
-            RenderOptions.SetBitmapInterpolationMode(avatarImg, BitmapInterpolationMode.None);
-            avatarGrid.Children.Add(avatarImg);
-            _ = ShowAvatarAsync();
-            async Task ShowAvatarAsync()
-            {
-                var bitmap = await LoadAvatarAsync(skinId, 32);
-                if (bitmap == null) return;
-                avatarImg.Source = bitmap;
-                avatarImg.IsVisible = true;
-                fallbackIcon.IsVisible = false;
-            }
-        }
-
-        avatarBorder.Child = avatarGrid;
-        Grid.SetColumn(avatarBorder, 1);
-        grid.Children.Add(avatarBorder);
-
-        // Account Details Info
-        var info = new StackPanel
-        {
-            VerticalAlignment = VerticalAlignment.Center
-        };
-
-        var row1 = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
-        string? accountType = acc.SourceName switch
-        {
-            "Đăng nhập Microsoft" => "Microsoft",
-            "Refresh token" => "Refresh token",
-            _ when !string.IsNullOrWhiteSpace(acc.RawCookies) => "Cookie",
-            _ when !string.IsNullOrWhiteSpace(acc.RefreshToken) => "Refresh token",
-            _ => null
-        };
-        if (accountType != null)
-        {
-            var typeBadge = MakeChip(accountType, "#EFE7F6", "#6C4CA7", 9.5);
-            typeBadge.Padding = new Thickness(5, 1, 5, 1);
-            typeBadge.Margin = new Thickness(6, 0, 0, 0);
-            typeBadge.VerticalAlignment = VerticalAlignment.Center;
-            DockPanel.SetDock(typeBadge, Dock.Right);
-            row1.Children.Add(typeBadge);
-        }
-
-        var nameText = new TextBlock
-        {
-            Text = string.IsNullOrWhiteSpace(acc.Username) ? "(Chưa có tên)" : acc.Username,
-            FontSize = 13,
-            FontWeight = FontWeight.Bold,
-            Foreground = Brush("#332A42"),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            TextWrapping = TextWrapping.NoWrap,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        row1.Children.Add(nameText);
-
-        var statusBadge = new Border
-        {
-            Background = Brush(acc.StatusBgColor),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(6, 2, 6, 2),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(4, 0, 0, 0)
-        };
-        var statusText = new TextBlock
-        {
-            Text = acc.Status,
-            FontSize = 9,
-            FontWeight = FontWeight.SemiBold,
-            Foreground = Brush(acc.StatusColor)
-        };
-        statusBadge.Child = statusText;
-        info.Children.Add(row1);
-        var statusRow = new Grid { Height = 18, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
-        statusRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        statusRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        statusBadge.HorizontalAlignment = HorizontalAlignment.Left;
-        statusBadge.Margin = new Thickness(0);
-        ToolTip.SetTip(statusBadge, $"Cập nhật: {acc.LastRefreshedText}");
-        statusRow.Children.Add(statusBadge);
-        info.Children.Add(statusRow);
-
-        if (!string.IsNullOrEmpty(acc.LastProxyUsed))
-        {
-            var proxyPill = new TextBlock
-            {
-                Text = $"🌐 {ProxyStore.GetDisplayAddress(acc.LastProxyUsed)}",
-                [ToolTip.TipProperty] = $"Proxy đã dùng: {ProxyStore.GetDisplayAddress(acc.LastProxyUsed)}",
-                TextWrapping = TextWrapping.NoWrap,
-                FontSize = 9.5,
-                Foreground = Brush("#7C5CB7"),
-                Margin = new Thickness(0, 2, 0, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            info.Children.Add(proxyPill);
-        }
-
-        if (acc.Tags is { Count: > 0 })
-        {
-            var tagLabel = new TextBlock
-            {
-                Text = acc.Tags.Count == 1 ? acc.Tags[0] : $"{acc.Tags.Count} tag",
-                FontSize = 9,
-                Foreground = Brush("#7756A8"),
-                TextWrapping = TextWrapping.NoWrap,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 68,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            var tagBadge = new Border
-            {
-                Child = tagLabel,
-                Background = Brush("#EFE7F6"),
-                CornerRadius = new CornerRadius(5),
-                Padding = new Thickness(5, 1, 5, 1),
-                Margin = new Thickness(4, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                [ToolTip.TipProperty] = string.Join(", ", acc.Tags)
-            };
-            Grid.SetColumn(tagBadge, 1);
-            statusRow.Children.Add(tagBadge);
-        }
-        Grid.SetColumn(info, 2);
-        grid.Children.Add(info);
-
-        card.Child = grid;
-
-        card.PointerPressed += (_, _) => SelectAccount(acc);
-
-        card.PointerEntered += (_, _) =>
-        {
-            if (currentAccount?.Id != acc.Id) card.Background = Brush("#FAF6FD");
-        };
-        card.PointerExited += (_, _) =>
-        {
-            if (currentAccount?.Id != acc.Id) card.Background = Brush("#FFFFFF");
-        };
-
-        return card;
-    }
-
     private void SelectAccount(SavedAccount? acc)
     {
         currentAccount = acc;
@@ -666,21 +426,8 @@ public partial class MainWindow : Window
         CookieSummaryText.Text = cookieInfo.Summary;
         CookieExpiryText.Text = cookieInfo.ExpiryText(DateTimeOffset.UtcNow);
 
-        // Cập nhật giao diện card list được chọn
-        foreach (var child in AccountsListContainer.Children)
-        {
-            if (child is Border b && b.Tag is SavedAccount item)
-            {
-                bool sel = acc != null && item.Id == acc.Id;
-                b.Background = Brush(sel ? "#F4ECFA" : "#FFFFFF");
-                b.BorderBrush = Brush(sel ? "#B697D6" : "#EBE3F2");
-                b.BorderThickness = new Thickness(sel ? 1.5 : 1);
-            }
-        }
-
-        // Trạng thái trống bên phải khi chưa chọn tài khoản nào.
-        DetailEmptyState.IsVisible = acc == null;
-        DetailContent.IsVisible = !(acc == null);
+        AccountDetailPane.IsVisible = acc != null;
+        AccountGallery.IsVisible = acc == null;
 
         if (acc == null)
         {
@@ -690,26 +437,28 @@ public partial class MainWindow : Window
             ActiveAvatarImage.IsVisible = false;
             ActiveAvatarImage.Source = null;
             ActiveAccountTitle.Text = "Chưa chọn tài khoản";
-            ActiveAccountSubtitle.Text = "Chọn tài khoản bên trái hoặc nhập cookie mới";
+            ActiveAccountSubtitle.Text = "";
 
             UuidField.Text = "Chưa có";
-            TokenPassword.Text = "";
-            TokenField.Clear();
-            TokenPlaceholder.IsVisible = true;
-            TokenPassword.IsVisible = TokenField.IsVisible = false;
-            RevealToken.IsChecked = false;
-            RevealToken.IsEnabled = false;
+            ActiveTokenBadge.IsVisible = false;
             RefreshButton.IsEnabled = false;
             DeleteButton.IsEnabled = false;
             CopyTokenButton.IsEnabled = false;
             ExportCookieButton.IsEnabled = false;
+            ConnectGameButton.IsEnabled = false;
             return;
         }
 
         ActiveAccountTitle.Text = string.IsNullOrWhiteSpace(acc.Username) ? "(Chưa có tên)" : acc.Username;
         ActiveStatusText.Text = acc.Status;
-        ActiveStatusBadge.Background = Brush(acc.StatusBgColor);
-        ActiveStatusText.Foreground = Brush(acc.StatusColor);
+        var (statusBackground, statusForeground) = acc.Status switch
+        {
+            "Hoạt động" => ("MoonSuccessSurface", "MoonSuccess"),
+            "Hết hạn" => ("MoonWarningSurface", "MoonWarning"),
+            _ => ("MoonRaised", "MoonMuted")
+        };
+        ActiveStatusBadge.Background = Brush(statusBackground);
+        ActiveStatusText.Foreground = Brush(statusForeground);
         string proxyUsedStr = !string.IsNullOrEmpty(acc.LastProxyUsed) ? $"  ·  Proxy: {ProxyStore.GetDisplayAddress(acc.LastProxyUsed)}" : "";
         ActiveAccountSubtitle.Text = $"Cập nhật lúc: {acc.LastRefreshedText}  ·  Nguồn: {(string.IsNullOrEmpty(acc.SourceName) ? "Trực tiếp" : acc.SourceName)}{proxyUsedStr}";
 
@@ -732,21 +481,21 @@ public partial class MainWindow : Window
         }
 
         string token = acc.AccessToken ?? "";
-        TokenPassword.Text = token;
-        TokenField.Text = token;
-
         bool hasToken = !string.IsNullOrEmpty(token);
-        TokenPlaceholder.IsVisible = !(hasToken);
-        TokenPassword.IsVisible = hasToken && RevealToken.IsChecked != true;
-        TokenField.IsVisible = hasToken && RevealToken.IsChecked == true;
+        var (tokenText, tokenFg, tokenBg) = TokenState(token);
+        ActiveTokenText.Text = tokenText;
+        ActiveTokenText.Foreground = Brush(tokenFg);
+        ActiveTokenBadge.Background = Brush(tokenBg);
+        ActiveTokenBadge.IsVisible = true;
 
-        RevealToken.IsEnabled = hasToken;
-        CopyTokenButton.IsEnabled = hasToken;
+        // An expired token can still be copied: the copy refreshes it first when the account can.
+        CopyTokenButton.IsEnabled = hasToken || acc.CanRefresh;
         bool canExportCookie = !string.IsNullOrEmpty(acc.RawCookies) && string.IsNullOrEmpty(acc.RefreshToken);
         ExportCookieButton.IsEnabled = canExportCookie;
         ExportCookieButton.IsVisible = canExportCookie;
         RefreshButton.IsEnabled = !busy && acc.CanRefresh;
         DeleteButton.IsEnabled = !busy;
+        ConnectGameButton.IsEnabled = (!busy || importingFiles) && (hasToken || acc.CanRefresh);
 
         string formattedUuidClean = (acc.Uuid ?? "").Replace("-", "");
         currentSession = hasToken
@@ -756,6 +505,52 @@ public partial class MainWindow : Window
     #endregion
 
     #region Cookie Processing (Import / Refresh)
+    private sealed record ImportFileIssue(string FileName, string Reason);
+    private enum ImportStage { Reading, Processing, Saving }
+
+    private static string DescribeImportFailure(Exception error, ImportStage stage)
+    {
+        if (stage == ImportStage.Reading)
+            return error switch
+            {
+                FileNotFoundException => "Không tìm thấy file.",
+                DirectoryNotFoundException => "Thư mục chứa file không còn tồn tại.",
+                PathTooLongException => "Đường dẫn file quá dài.",
+                UnauthorizedAccessException => "Không có quyền đọc file.",
+                IOException io when OperatingSystem.IsWindows() && (io.HResult & 0xffff) is 32 or 33 => "File đang bị chương trình khác khóa.",
+                _ => "Không đọc được dữ liệu từ file."
+            };
+
+        if (stage == ImportStage.Saving)
+            return error switch
+            {
+                UnauthorizedAccessException => "Không có quyền ghi vào thư mục lưu tài khoản.",
+                IOException io when OperatingSystem.IsWindows() && (io.HResult & 0xffff) is 39 or 112 => "Ổ đĩa lưu tài khoản đã hết chỗ.",
+                _ => "Không ghi được tài khoản vào kho lưu trữ."
+            };
+
+        // Keep raw exceptions, request details and file contents out of the UI.
+        return SessionActivityLog.ClassifyFailure(error) switch
+        {
+            ActivityFailure.Timeout or ActivityFailure.Canceled => "Hết thời gian chờ dịch vụ phản hồi.",
+            ActivityFailure.ProxyAuthentication => "Proxy từ chối xác thực (HTTP 407). Kiểm tra tên đăng nhập và mật khẩu proxy.",
+            ActivityFailure.ProxyBlocked => "Yêu cầu bị từ chối (HTTP 403).",
+            ActivityFailure.ProxyTunnel => "Không thiết lập được đường hầm kết nối qua proxy.",
+            ActivityFailure.RateLimited => "Dịch vụ giới hạn yêu cầu (HTTP 429).",
+            ActivityFailure.Dns => "Không phân giải được tên miền của dịch vụ hoặc proxy.",
+            ActivityFailure.Connection => "Không kết nối được dịch vụ hoặc proxy.",
+            ActivityFailure.Tls => "Không thiết lập được kết nối bảo mật TLS.",
+            ActivityFailure.Network => error is HttpRequestException { StatusCode: { } code }
+                ? $"Yêu cầu thất bại (HTTP {(int)code})." : "Kết nối mạng bị gián đoạn.",
+            ActivityFailure.RemoteService => $"Dịch vụ gặp lỗi (HTTP {SessionActivityLog.GetHttpStatus(error)}).",
+            ActivityFailure.AuthenticationRequired => "Cookie hết hạn, bị thu hồi hoặc tài khoản cần xác minh Microsoft.",
+            ActivityFailure.InvalidInput => "File không chứa cookie đăng nhập Microsoft hợp lệ.",
+            ActivityFailure.NoGameLicense => "Tài khoản chưa sở hữu Minecraft Java.",
+            ActivityFailure.InvalidServiceResponse => "Dữ liệu đăng nhập hoặc hồ sơ trả về không hợp lệ.",
+            _ => "Bước xử lý chưa hoàn tất. Không có nguyên nhân cụ thể hơn."
+        };
+    }
+
     private async Task ImportFilesAsync(IEnumerable<string> paths)
     {
         if (busy || importingFiles) return;
@@ -763,8 +558,6 @@ public partial class MainWindow : Window
         if (files.Length == 0) return;
 
         importingFiles = true;
-        ImportResultsList.Children.Clear();
-        ImportResultsPanel.IsVisible = true;
 
         using var source = new CancellationTokenSource();
         cancellation = source;
@@ -778,14 +571,32 @@ public partial class MainWindow : Window
         int maxConcurrency = Math.Min(files.Length, Math.Max(1, proxyAddresses.Length));
         using var semaphore = new SemaphoreSlim(maxConcurrency, maxConcurrency);
 
-        int completed = 0, passed = 0, failed = 0;
-        SetStatus($"Đang xử lý ({maxConcurrency} luồng)", "#F0E9F8", "#8868AA");
+        var issuesByFile = new ImportFileIssue?[files.Length];
+        var importedAccountIds = new HashSet<string>(StringComparer.Ordinal);
+        bool galleryNeedsRefresh = false;
+        var galleryRefresh = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        void RefreshImportedAccounts()
+        {
+            if (!galleryNeedsRefresh) return;
+            galleryNeedsRefresh = false;
+            UpdateAccountGallery();
+        }
+        galleryRefresh.Tick += (_, _) => RefreshImportedAccounts();
+        galleryRefresh.Start();
+        int completed = 0;
+        bool hasFailures = false;
+        SetStatus($"Đang xử lý ({maxConcurrency} luồng)", "MoonRaised", "MoonMuted");
         ShowNotice($"[0/{files.Length}] Đang bắt đầu nhập {files.Length} file ({maxConcurrency} luồng)...");
+        activityLog.Trace("Import", $"Started. Files: {files.Length}; concurrency: {maxConcurrency}.");
 
         try
         {
-            var tasks = files.Select(async filePath =>
+            var tasks = files.Select(async (filePath, index) =>
             {
+                string fileName = Path.GetFileName(filePath);
+                string diagnostic = $"Import {index + 1}/{files.Length}";
+                var stage = ImportStage.Reading;
+                bool fileSaved = false;
                 try
                 {
                     await semaphore.WaitAsync(source.Token);
@@ -798,34 +609,16 @@ public partial class MainWindow : Window
                 {
                     if (closeAfterCancellation || source.IsCancellationRequested) return;
 
-                    string fileName = Path.GetFileName(filePath);
-                    if (!File.Exists(filePath))
-                    {
-                        Interlocked.Increment(ref failed);
-                        int done = Interlocked.Increment(ref completed);
-                        await Dispatcher.UIThread.InvokeAsync(() =>
-                        {
-                            AddLog(ActivityEvent.FileReadFailed, ActivityLevel.Warning, ActivityFailure.FileAccess);
-                            AddImportResult(fileName, false, "Không tìm thấy file trên máy.");
-                            ShowNotice($"[{done}/{files.Length}] Đang xử lý...");
-                        });
-                        return;
-                    }
-
+                    activityLog.Trace(diagnostic, $"Reading {fileName}.");
                     string text = await File.ReadAllTextAsync(filePath, source.Token);
                     if (string.IsNullOrWhiteSpace(text))
                     {
-                        Interlocked.Increment(ref failed);
-                        int done = Interlocked.Increment(ref completed);
-                        await Dispatcher.UIThread.InvokeAsync(() =>
-                        {
-                            AddLog(ActivityEvent.InputRejected, ActivityLevel.Warning, ActivityFailure.InvalidInput);
-                            AddImportResult(fileName, false, "Nội dung cookie trống.");
-                            ShowNotice($"[{done}/{files.Length}] Đang xử lý...");
-                        });
+                        issuesByFile[index] = new(fileName, "File trống hoặc chỉ chứa khoảng trắng.");
+                        activityLog.Trace(diagnostic, "File is empty or whitespace.");
                         return;
                     }
 
+                    stage = ImportStage.Processing;
                     string? proxyAddr = null;
                     SessionResult? result = null;
                     int maxProxyAttempts = proxyAddresses.Length > 1 ? 3 : 1;
@@ -835,17 +628,13 @@ public partial class MainWindow : Window
                         bool leased = availableProxies.TryDequeue(out proxyAddr);
                         if (proxyAddresses.Length > 0 && !leased)
                             throw new InvalidOperationException("Không có proxy rảnh.");
+                        activityLog.Trace(diagnostic, $"Attempt {pAttempt + 1}/{maxProxyAttempts}. Route: {(leased ? "proxy" : "direct")}.");
                         var progress = new Progress<string>(message =>
                         {
-                            if (source.IsCancellationRequested) return;
-                            _ = Dispatcher.UIThread.InvokeAsync(() =>
-                            {
-                                LogProgress(message);
-                                if (message.Contains("429", StringComparison.Ordinal) || message.Contains("rate limit", StringComparison.OrdinalIgnoreCase))
-                                {
-                                    ShowNotice($"[{completed}/{files.Length}] {fileName}: {message}", error: true);
-                                }
-                            });
+                            activityLog.Trace(diagnostic, message);
+                            if (!source.IsCancellationRequested && importingFiles && ReferenceEquals(cancellation, source)
+                                && (message.Contains("429", StringComparison.Ordinal) || message.Contains("rate limit", StringComparison.OrdinalIgnoreCase)))
+                                _ = Dispatcher.UIThread.InvokeAsync(() => ShowNotice($"[{completed}/{files.Length}] {fileName}: {message}", error: true));
                         });
 
                         try
@@ -855,6 +644,7 @@ public partial class MainWindow : Window
                         }
                         catch (Exception pEx) when (!source.IsCancellationRequested && proxyAddr != null && pAttempt + 1 < maxProxyAttempts && (pEx is HttpRequestException || pEx is TaskCanceledException))
                         {
+                            activityLog.TraceException(diagnostic + " · switching proxy", pEx);
                             _ = Dispatcher.UIThread.InvokeAsync(() => ShowNotice($"[{completed}/{files.Length}] {fileName}: Proxy lỗi, đang đổi proxy thử lại ({pAttempt + 2}/{maxProxyAttempts})..."));
                         }
                         finally
@@ -863,63 +653,65 @@ public partial class MainWindow : Window
                         }
                     }
                     if (result == null) throw new InvalidOperationException("Không thể xử lý tài khoản.");
-                    Interlocked.Increment(ref passed);
-                    int okDone = Interlocked.Increment(ref completed);
-
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
+                        stage = ImportStage.Saving;
                         var saved = CookieStore.Upsert(result.Username, result.FormattedUuid, text, result.AccessToken, fileName, proxyAddr);
-                        ReloadAccountsList(saved.Id);
-                        AddLog(ActivityEvent.CookieSaved, ActivityLevel.Success);
-                        AddImportResult(fileName, true, $"Đã thêm tài khoản {result.Username}");
-                        ShowNotice($"[{okDone}/{files.Length}] Đã thêm {result.Username}...", success: true);
+                        fileSaved = true;
+                        importedAccountIds.Add(saved.Id);
+                        int existing = accounts.FindIndex(account => account.Id == saved.Id);
+                        if (existing >= 0) accounts[existing] = saved;
+                        else accounts.Add(saved);
+                        galleryNeedsRefresh = true;
+                        activityLog.Trace(diagnostic, "Account saved.");
                     });
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (source.IsCancellationRequested)
                 {
+                    activityLog.Trace(diagnostic, $"Canceled during {stage}.");
                 }
                 catch (Exception ex)
                 {
-                    Interlocked.Increment(ref failed);
-                    int errDone = Interlocked.Increment(ref completed);
-                    string reason = ex.Message;
-                    await Dispatcher.UIThread.InvokeAsync(() =>
-                    {
-                        LogError(ActivityEvent.ProcessingFailed, ex);
-                        AddImportResult(Path.GetFileName(filePath), false, reason);
-                        ShowNotice($"[{errDone}/{files.Length}] {Path.GetFileName(filePath)}: {reason}", error: true);
-                    });
+                    activityLog.TraceException($"{diagnostic} · {stage}", ex);
+                    issuesByFile[index] = new(fileName, DescribeImportFailure(ex, stage));
                 }
                 finally
                 {
                     semaphore.Release();
+                    if (fileSaved || issuesByFile[index] != null)
+                    {
+                        await Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            completed++;
+                            ShowNotice($"[{completed}/{files.Length}] Đang nhập file…");
+                        });
+                    }
                 }
             });
 
             await Task.WhenAll(tasks);
 
+            var issues = issuesByFile.OfType<ImportFileIssue>().ToArray();
+            hasFailures = issues.Length > 0;
+            var summary = activityLog.RecordImportBatch(importedAccountIds.Count, issues.Length, files.Length - completed);
+            AppendLogEntry(summary, issues);
             if (!closeAfterCancellation)
             {
-                SetStatus(failed == 0 ? "Thành công" : "Hoàn tất", failed == 0 ? "#EDF4E8" : "#FCF0F5", failed == 0 ? "#6E8A61" : "#B46C89");
-                ShowNotice($"Đã nhập {passed}/{files.Length} file" + (failed > 0 ? $" · {failed} file chưa thành công. Xem Nhật ký để biết thêm." : "."), error: failed > 0, success: failed == 0);
+                bool success = summary.Level == ActivityLevel.Success;
+                SetStatus(success ? "Thành công" : "Hoàn tất", success ? "MoonSuccessSurface" : "MoonWarningSurface", success ? "MoonSuccess" : "MoonWarning");
+                ShowNotice(summary.Message + (hasFailures ? " · Xem Nhật ký" : ""), error: !success, success: success);
             }
         }
         finally
         {
             if (ReferenceEquals(cancellation, source)) cancellation = null;
-            SetBusy(false);
             batchProgressPrefix = null;
+            galleryRefresh.Stop();
             importingFiles = false;
-            if (failed > 0 && !closeAfterCancellation) SwitchCategory(2);
+            SetBusy(false);
+            if (!closeAfterCancellation) RefreshImportedAccounts();
+            if (closeAfterCancellation) Close();
         }
-    }
-    // Filenames remain local UI-only; exported/persisted activity logs never read this control.
-    private void AddImportResult(string fileName, bool success, string reason)
-    {
-        var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = (success ? "✓  " : "✕  ") + fileName, FontWeight = FontWeight.SemiBold, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Brush(success ? "#789567" : "#B46C89") });
-        text.Children.Add(new TextBlock { Text = reason, FontSize = 11, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#A18AAF"), Margin = new Thickness(17, 5, 0, 0) });
-        ImportResultsList.Children.Add(new Border { Child = text, Background = Brush(success ? "#F3F7EF" : "#FCF0F5"), CornerRadius = new CornerRadius(9), Padding = new Thickness(11, 9, 11, 9), Margin = new Thickness(0, 0, 0, 7) });
     }
     private async Task<bool> ImportFileAsync(string filePath)
     {
@@ -958,7 +750,7 @@ public partial class MainWindow : Window
         cancellation = source;
         SetBusy(true);
         var operationTimer = Stopwatch.StartNew();
-        SetStatus("Đang xử lý cookie", "#F0E9F8", "#8868AA");
+        SetStatus("Đang xử lý cookie", "MoonRaised", "MoonMuted");
         ShowNotice($"{batchProgressPrefix}Đang đăng nhập Microsoft & xác thực Minecraft…");
 
         var progress = new Progress<string>(message =>
@@ -988,14 +780,14 @@ public partial class MainWindow : Window
             ReloadAccountsList(saved.Id);
 
             AddLog(ActivityEvent.CookieSaved, ActivityLevel.Success, durationMs: operationTimer.ElapsedMilliseconds);
-            SetStatus("Thành công", "#EDF4E8", "#6E8A61");
+            SetStatus("Thành công", "MoonSuccessSurface", "MoonSuccess");
 
             ShowNotice($"Đã thêm tài khoản {result.Username}.", success: true);
             return true;
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested)
         {
-            SetStatus("Đã hủy", "#F2EDF8", "#8C799F");
+            SetStatus("Đã hủy", "MoonRaised", "MoonMuted");
             AddLog(ActivityEvent.ProcessingCanceled, ActivityLevel.Warning, ActivityFailure.Canceled);
             ShowNotice("Đã hủy xử lý cookie.");
             return false;
@@ -1003,7 +795,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             var message = ex is MicrosoftRefreshRevokedException ? ex.Message : FriendlyFailure(ex);
-            SetStatus("Lỗi cookie", "#FBEAF0", "#B16A84");
+            SetStatus("Lỗi cookie", "MoonDangerSurface", "MoonDanger");
             LogError(ActivityEvent.ProcessingFailed, ex, operationTimer.ElapsedMilliseconds);
             ShowNotice(message, error: true);
             return false;
@@ -1019,7 +811,15 @@ public partial class MainWindow : Window
     private async void RefreshCurrent_Click(object sender, RoutedEventArgs e)
     {
         if (busy || importingFiles || currentAccount == null) return;
-        if (!currentAccount.CanRefresh)
+        // The selection can change (click, search, tag filter) while the network call runs; keep the account clicked.
+        await RefreshAccountAsync(currentAccount, expiredCopy: false);
+    }
+
+    /// <summary>Refresh one account's NFA and copy the new one. <paramref name="expiredCopy"/>: started by copying an expired code.</summary>
+    private async Task RefreshAccountAsync(SavedAccount account, bool expiredCopy)
+    {
+        if (busy || importingFiles) return;
+        if (!account.CanRefresh)
         {
             ShowNotice("Tài khoản này không có cookie hoặc phiên Microsoft để làm mới.", error: true);
             return;
@@ -1029,8 +829,8 @@ public partial class MainWindow : Window
         cancellation = source;
         SetBusy(true);
         var operationTimer = Stopwatch.StartNew();
-        SetStatus("Đang làm mới token", "#F0E9F8", "#8868AA");
-        ShowNotice("Đang làm mới phiên…");
+        SetStatus("Đang làm mới token", "MoonRaised", "MoonMuted");
+        ShowNotice(expiredCopy ? $"Mã NFA của {account.Username} đã hết hạn, đang lấy mã mới rồi sao chép…" : "Đang làm mới phiên…");
 
         var progress = new Progress<string>(message =>
         {
@@ -1051,28 +851,36 @@ public partial class MainWindow : Window
             {
                 AddLog(ActivityEvent.ProxySelected);
             }
-            var (result, newRefresh) = await RefreshAccountCoreAsync(currentAccount, proxyAddr, progress, source.Token);
-            CookieStore.UpdateStatus(currentAccount.Id, "Hoạt động", result.AccessToken, proxyAddr, newRefresh);
-            ReloadAccountsList(currentAccount.Id);
+            var (result, newRefresh) = await RefreshAccountCoreAsync(account, proxyAddr, progress, source.Token);
+            CookieStore.UpdateStatus(account.Id, "Hoạt động", result.AccessToken, proxyAddr, newRefresh);
+            ReloadAccountsList(account.Id);
 
             AddLog(ActivityEvent.SessionRefreshed, ActivityLevel.Success, durationMs: operationTimer.ElapsedMilliseconds);
-            SetStatus("Hoạt động", "#EDF4E8", "#6E8A61");
+            SetStatus("Hoạt động", "MoonSuccessSurface", "MoonSuccess");
 
             if (await TryCopyAsync(result.AccessToken))
-                ShowNotice("Đã làm mới phiên và sao chép token.", success: true);
+            {
+                if (expiredCopy)
+                {
+                    AddLog(ActivityEvent.TokenCopied, ActivityLevel.Success);
+                    FindTile(account.Id)?.ShowCopyResult("Đã chép ✓");
+                }
+                ShowNotice(expiredCopy ? $"Mã cũ đã hết hạn — đã làm mới và sao chép mã NFA mới của {account.Username}."
+                                       : "Đã làm mới phiên và sao chép token.", success: true);
+            }
             else
-                ShowNotice("Đã làm mới phiên.", success: true);
+                ShowNotice(expiredCopy ? "Đã làm mới mã nhưng clipboard đang bận. Bấm sao chép lại nhé." : "Đã làm mới phiên.", success: !expiredCopy, error: expiredCopy);
         }
         catch (Exception ex)
         {
             // Chỉ đánh dấu "Hết hạn" khi thật sự là lỗi xác thực; rate limit / mất mạng chỉ là lỗi tạm thời.
             bool expired = SessionActivityLog.ClassifyFailure(ex) == ActivityFailure.AuthenticationRequired;
-            if (expired) CookieStore.UpdateStatus(currentAccount.Id, "Hết hạn");
-            ReloadAccountsList(currentAccount.Id);
+            if (expired) CookieStore.UpdateStatus(account.Id, "Hết hạn");
+            ReloadAccountsList(account.Id);
 
             var msg = ex is MicrosoftRefreshRevokedException ? ex.Message : FriendlyFailure(ex);
-            if (expired) SetStatus("Hết hạn", "#FFF1E5", "#D35400");
-            else SetStatus("Chưa làm mới được", "#FBEAF0", "#B16A84");
+            if (expired) SetStatus("Hết hạn", "MoonWarningSurface", "MoonWarning");
+            else SetStatus("Chưa làm mới được", "MoonDangerSurface", "MoonDanger");
             LogError(ActivityEvent.RefreshFailed, ex, operationTimer.ElapsedMilliseconds);
             ShowNotice($"Làm mới thất bại: {msg}", error: true);
         }
@@ -1080,6 +888,7 @@ public partial class MainWindow : Window
         {
             cancellation = null;
             SetBusy(false);
+            if (closeAfterCancellation) Close();
         }
     }
 
@@ -1106,99 +915,12 @@ public partial class MainWindow : Window
 
     #region Bulk selection / refresh / tags
     private readonly HashSet<string> selectedIds = new();
-    private string? tagFilter;
-    private string searchTerm = "";
     private bool bulkRunning;
     private List<string> tagOverlayTargets = new();
-
-    private static bool HasTag(SavedAccount acc, string tag)
-        => acc.Tags?.Contains(tag, StringComparer.OrdinalIgnoreCase) == true;
-
-    private List<SavedAccount> VisibleAccounts()
-    {
-        IEnumerable<SavedAccount> q = accounts;
-        if (!string.IsNullOrEmpty(tagFilter)) q = q.Where(a => HasTag(a, tagFilter));
-        if (!string.IsNullOrWhiteSpace(searchTerm))
-        {
-            var term = searchTerm.Trim();
-            q = q.Where(a =>
-                a.Username.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || (a.Tags?.Any(t => t.Contains(term, StringComparison.OrdinalIgnoreCase)) == true));
-        }
-        return q.ToList();
-    }
-
-    private void UpdateSelectionUI()
-    {
-        var visible = VisibleAccounts();
-        int selectedVisible = visible.Count(a => selectedIds.Contains(a.Id));
-        AccountsToolbar.IsVisible = accounts.Count > 0;
-        SelectAllCheck.IsChecked = visible.Count > 0 && selectedVisible == visible.Count ? true : selectedVisible == 0 ? false : null;
-        ListCountText.Text = $"{visible.Count} tài khoản";
-        BulkSelectedText.Text = $"Đã chọn {selectedIds.Count} tài khoản";
-        BulkActionsPanel.IsVisible = selectedIds.Count > 0;
-    }
-
-    private void Search_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        searchTerm = SearchBox.Text ?? "";
-        ReloadAccountsList(currentAccount?.Id);
-    }
-
-    private void ClearSelection_Click(object sender, RoutedEventArgs e)
-    {
-        selectedIds.Clear();
-        foreach (var child in AccountsListContainer.Children)
-            if (child is Border { Child: Grid g } && g.Children.OfType<CheckBox>().FirstOrDefault() is { } cb)
-                cb.IsChecked = false;
-        UpdateSelectionUI();
-    }
 
     private void AddAccount_Click(object sender, RoutedEventArgs e)
     {
         AddAccountButton.ContextMenu?.Open(AddAccountButton);
-    }
-
-    private void ProxyBadge_Click(object sender, PointerPressedEventArgs e) => SwitchCategory(1);
-
-    private void SelectAll_Click(object sender, RoutedEventArgs e)
-    {
-        var visible = VisibleAccounts();
-        bool selectAll = !(visible.Count > 0 && visible.All(a => selectedIds.Contains(a.Id)));
-        foreach (var acc in visible)
-        {
-            if (selectAll) selectedIds.Add(acc.Id); else selectedIds.Remove(acc.Id);
-        }
-        foreach (var child in AccountsListContainer.Children)
-            if (child is Border { Tag: SavedAccount a, Child: Grid g } && g.Children.OfType<CheckBox>().FirstOrDefault() is { } cb)
-                cb.IsChecked = selectedIds.Contains(a.Id);
-        UpdateSelectionUI();
-    }
-
-    private void RebuildTagFilter()
-    {
-        TagFilterPanel.Children.Clear();
-        var counts = accounts.SelectMany(a => a.Tags ?? new()).GroupBy(t => t, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
-        TagFilterPanel.IsVisible = counts.Count > 0;
-        if (counts.Count == 0) return;
-
-        void Add(string label, string? value, bool active)
-        {
-            var chip = MakeChip(label, active ? "#8864BD" : "#EFE7F6", active ? "#FFFFFF" : "#6C4CA7", 10.5);
-            chip.Cursor = HandCursor;
-            chip.Margin = new Thickness(0, 0, 5, 5);
-            chip.PointerPressed += (_, _) =>
-            {
-                tagFilter = active ? null : value;
-                ReloadAccountsList(currentAccount?.Id);
-            };
-            TagFilterPanel.Children.Add(chip);
-        }
-
-        Add($"Tất cả ({accounts.Count})", null, tagFilter == null);
-        foreach (var g in counts)
-            Add($"🏷 {g.Key} ({g.Count()})", g.Key, string.Equals(tagFilter, g.Key, StringComparison.OrdinalIgnoreCase));
     }
 
     private Border MakeChip(string text, string background, string foreground, double fontSize = 9.5, Action? onRemove = null)
@@ -1224,7 +946,7 @@ public partial class MainWindow : Window
         if (currentAccount == null) return;
         var acc = currentAccount;
         var existing = new HashSet<string>(acc.Tags ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
-        var suggestions = CookieStore.LoadAll()
+        var suggestions = accounts
             .SelectMany(a => a.Tags ?? Enumerable.Empty<string>())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(t => !existing.Contains(t))
@@ -1233,22 +955,22 @@ public partial class MainWindow : Window
         if (suggestions.Count > 0)
         {
             TagSuggestionsPanel.IsVisible = true;
-            TagSuggestionsPanel.Children.Add(new TextBlock { Text = "Đề xuất:", FontSize = 10.5, Foreground = Brush("#9A84AD"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 4) });
+            TagSuggestionsPanel.Children.Add(new TextBlock { Text = "Đề xuất:", FontSize = 10.5, Foreground = Brush("MoonMuted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 4) });
             foreach (string sug in suggestions)
             {
-                var btn = new Button { Content = "+ " + sug, FontSize = 10.5, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 5, 4), Background = Brush("#F3EEF9"), Foreground = Brush("#6C4CA7"), BorderThickness = new Thickness(0), Cursor = HandCursor };
+                var btn = new Button { Content = "+ " + sug, FontSize = 10.5, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 5, 4), Background = Brush("MoonRaised"), Foreground = Brush("MoonAccent"), BorderThickness = new Thickness(0), Cursor = HandCursor };
                 btn.Click += (_, _) => { CookieStore.UpdateTags(new[] { acc.Id }, new[] { sug }, Array.Empty<string>()); ReloadAccountsList(acc.Id); };
                 TagSuggestionsPanel.Children.Add(btn);
             }
         }
         if (acc.Tags == null || acc.Tags.Count == 0)
         {
-            TagChipsPanel.Children.Add(new TextBlock { Text = "Chưa có tag nào.", FontSize = 11, Foreground = Brush("#AA93B7") });
+            TagChipsPanel.Children.Add(new TextBlock { Text = "Chưa có tag nào.", FontSize = 11, Foreground = Brush("MoonMuted") });
             return;
         }
         foreach (var tag in acc.Tags.ToList())
         {
-            var chip = MakeChip("🏷 " + tag, "#E6DAF2", "#6C4CA7", 10.5, () =>
+            var chip = MakeChip("🏷 " + tag, "MoonSelected", "MoonAccent", 10.5, () =>
             {
                 CookieStore.UpdateTags(new[] { acc.Id }, Array.Empty<string>(), new[] { tag });
                 ReloadAccountsList(acc.Id);
@@ -1298,7 +1020,7 @@ public partial class MainWindow : Window
         foreach (var tag in accounts.SelectMany(a => a.Tags ?? new()).Distinct(StringComparer.OrdinalIgnoreCase)
                      .OrderBy(t => t, StringComparer.CurrentCultureIgnoreCase))
         {
-            var chip = MakeChip("🏷 " + tag, "#EFE7F6", "#6C4CA7", 10.5);
+            var chip = MakeChip("🏷 " + tag, "MoonRaised", "MoonAccent", 10.5);
             chip.Cursor = HandCursor;
             chip.Margin = new Thickness(0, 0, 5, 5);
             chip.PointerPressed += (_, _) =>
@@ -1376,29 +1098,33 @@ public partial class MainWindow : Window
         SetBusy(true);
         BulkRefreshButton.Content = "⏹ Dừng";
         var timer = Stopwatch.StartNew();
-        SetStatus("Đang làm mới hàng loạt", "#F0E9F8", "#8868AA");
+        SetStatus("Đang làm mới hàng loạt", "MoonRaised", "MoonMuted");
 
         int finished = 0, ok = 0, failed = 0, limited = 0;
         void ShowProgress() => ShowNotice($"Đang làm mới {finished}/{targets.Count} tài khoản · {workers} luồng" + (lanes[0] == null ? " (IP máy)" : " (proxy)") + "…");
         ShowProgress();
 
         var queue = new System.Collections.Concurrent.ConcurrentQueue<SavedAccount>(targets);
-        var silent = new Progress<string>(_ => { });
 
         // Chạy trên luồng UI (await giữ SynchronizationContext) nên cập nhật UI an toàn; chỉ phần mạng là bất đồng bộ.
         async Task Worker(string? proxyAddr)
         {
             while (!source.IsCancellationRequested && queue.TryDequeue(out var acc))
             {
+                const string diagnostic = "Bulk refresh";
+                activityLog.Trace(diagnostic, $"Refreshing {acc.Username}.");
+                var progress = new Progress<string>(message => activityLog.Trace(diagnostic, $"{acc.Username}: {message}"));
                 try
                 {
-                    var (result, newRefresh) = await RefreshAccountCoreAsync(acc, proxyAddr, silent, source.Token);
+                    var (result, newRefresh) = await RefreshAccountCoreAsync(acc, proxyAddr, progress, source.Token);
                     CookieStore.UpdateStatus(acc.Id, "Hoạt động", result.AccessToken, proxyAddr, newRefresh);
                     ok++;
                 }
                 catch (OperationCanceledException) when (source.IsCancellationRequested) { return; }
                 catch (Exception ex)
                 {
+                    activityLog.Trace(diagnostic, $"Failed: {acc.Username}.");
+                    activityLog.TraceException(diagnostic, ex);
                     var failure = SessionActivityLog.ClassifyFailure(ex);
                     if (failure == ActivityFailure.AuthenticationRequired) CookieStore.UpdateStatus(acc.Id, "Hết hạn");
                     if (failure == ActivityFailure.RateLimited) limited++;
@@ -1429,7 +1155,7 @@ public partial class MainWindow : Window
             string summary = $"{(canceled ? "Đã dừng" : "Xong")}: làm mới {ok}/{targets.Count} tài khoản";
             if (failed > 0) summary += $" · {failed} lỗi";
             if (limited > 0) summary += $" ({limited} bị giới hạn tạm thời (HTTP 429) — thử lại sau vài phút)";
-            SetStatus(failed == 0 ? "Thành công" : "Có lỗi", failed == 0 ? "#EDF4E8" : "#FFF1E5", failed == 0 ? "#6E8A61" : "#D35400");
+            SetStatus(failed == 0 ? "Thành công" : "Có lỗi", failed == 0 ? "MoonSuccessSurface" : "MoonWarningSurface", failed == 0 ? "MoonSuccess" : "MoonWarning");
             ShowNotice(summary + ".", success: failed == 0 && !canceled, error: failed > 0);
             if (closeAfterCancellation) Close();
         }
@@ -1527,8 +1253,7 @@ public partial class MainWindow : Window
         cancellation = source;
         SetBusy(true);
         var timer = Stopwatch.StartNew();
-        SetStatus("Đang nhập refresh token", "#F0E9F8", "#8868AA");
-        var silent = new Progress<string>(_ => { });
+        SetStatus("Đang nhập refresh token", "MoonRaised", "MoonMuted");
         int ok = 0, failed = 0, limited = 0;
         string? lastId = null;
         try
@@ -1536,10 +1261,12 @@ public partial class MainWindow : Window
             for (int i = 0; i < tokens.Count && !source.IsCancellationRequested; i++)
             {
                 ShowNotice($"Đang nhập refresh token {i + 1}/{tokens.Count}…");
+                string diagnostic = $"Refresh token import {i + 1}/{tokens.Count}";
+                var progress = new Progress<string>(message => activityLog.Trace(diagnostic, message));
                 try
                 {
                     string? proxyAddr = ProxyStore.GetNextRotatingProxy()?.Address;
-                    var ms = await MicrosoftAuthService.RefreshSessionAsync(tokens[i], silent, source.Token, proxyAddr);
+                    var ms = await MicrosoftAuthService.RefreshSessionAsync(tokens[i], progress, source.Token, proxyAddr);
                     var s = ms.Session;
                     var saved = CookieStore.Upsert(s.Username, s.FormattedUuid, "", s.AccessToken, "Refresh token", proxyAddr, ms.RefreshToken);
                     lastId = saved.Id;
@@ -1548,6 +1275,7 @@ public partial class MainWindow : Window
                 catch (OperationCanceledException) when (source.IsCancellationRequested) { break; }
                 catch (Exception ex)
                 {
+                    activityLog.TraceException(diagnostic, ex);
                     if (SessionActivityLog.ClassifyFailure(ex) == ActivityFailure.RateLimited) limited++;
                     failed++;
                 }
@@ -1566,7 +1294,7 @@ public partial class MainWindow : Window
             string summary = $"{(canceled ? "Đã dừng" : "Xong")}: thêm {ok}/{tokens.Count} tài khoản";
             if (failed > 0) summary += $" · {failed} token lỗi (sai, hết hạn hoặc đã bị thu hồi)";
             if (limited > 0) summary += $" · {limited} bị giới hạn tạm thời (HTTP 429), thử lại sau vài phút";
-            SetStatus(failed == 0 ? "Thành công" : "Có lỗi", failed == 0 ? "#EDF4E8" : "#FFF1E5", failed == 0 ? "#6E8A61" : "#D35400");
+            SetStatus(failed == 0 ? "Thành công" : "Có lỗi", failed == 0 ? "MoonSuccessSurface" : "MoonWarningSurface", failed == 0 ? "MoonSuccess" : "MoonWarning");
             ShowNotice(summary + ".", success: failed == 0 && !canceled, error: failed > 0);
             if (closeAfterCancellation) Close();
         }
@@ -1584,7 +1312,7 @@ public partial class MainWindow : Window
         cancellation = source;
         SetBusy(true);
         var operationTimer = Stopwatch.StartNew();
-        SetStatus("Đang đăng nhập Microsoft", "#F0E9F8", "#8868AA");
+        SetStatus("Đang đăng nhập Microsoft", "MoonRaised", "MoonMuted");
         ShowNotice("Đang lấy mã đăng nhập Microsoft…");
 
         LoginCodeText.Text = "••••••••";
@@ -1632,12 +1360,12 @@ public partial class MainWindow : Window
             ReloadAccountsList(saved.Id);
 
             AddLog(ActivityEvent.CookieSaved, ActivityLevel.Success, durationMs: operationTimer.ElapsedMilliseconds);
-            SetStatus("Thành công", "#EDF4E8", "#6E8A61");
+            SetStatus("Thành công", "MoonSuccessSurface", "MoonSuccess");
             ShowNotice(await TryCopyAsync(s.AccessToken) ? "Đã thêm tài khoản và sao chép token." : "Đã thêm tài khoản.", success: true);
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested)
         {
-            SetStatus("Đã hủy", "#F2EDF8", "#8C799F");
+            SetStatus("Đã hủy", "MoonRaised", "MoonMuted");
             AddLog(ActivityEvent.ProcessingCanceled, ActivityLevel.Warning, ActivityFailure.Canceled);
             ShowNotice("Đã hủy đăng nhập Microsoft.");
         }
@@ -1649,7 +1377,7 @@ public partial class MainWindow : Window
                 TimeoutException { Message: MicrosoftAuthService.DeviceCodeExpiredText } => ex.Message,
                 _ => FriendlyFailure(ex)
             };
-            SetStatus("Lỗi đăng nhập", "#FBEAF0", "#B16A84");
+            SetStatus("Lỗi đăng nhập", "MoonDangerSurface", "MoonDanger");
             LogError(ActivityEvent.ProcessingFailed, ex, operationTimer.ElapsedMilliseconds);
             ShowNotice(message, error: true);
         }
@@ -1734,12 +1462,22 @@ public partial class MainWindow : Window
     private async void ChooseFile_Click(object sender, RoutedEventArgs e)
     {
         if (busy || importingFiles) return;
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        IReadOnlyList<IStorageFile> files;
+        try
         {
-            Title = "Chọn file cookie Minecraft",
-            FileTypeFilter = CookieFileTypes,
-            AllowMultiple = true
-        });
+            files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Chọn file cookie Minecraft",
+                FileTypeFilter = CookieFileTypes,
+                AllowMultiple = true
+            });
+        }
+        catch (Exception ex)
+        {
+            LogError(ActivityEvent.FileReadFailed, ex);
+            ShowNotice("Chưa mở được hộp thoại chọn file. Bạn có thể kéo thả file cookie vào cửa sổ.", error: true);
+            return;
+        }
         var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray();
         if (paths.Length > 0) await ImportFilesAsync(paths);
     }
@@ -1770,14 +1508,6 @@ public partial class MainWindow : Window
     #endregion
 
     #region Copy & Visibility
-    private void RevealToken_Changed(object sender, RoutedEventArgs e)
-    {
-        if (currentAccount == null) return;
-        bool isRevealed = RevealToken.IsChecked == true;
-        TokenField.IsVisible = isRevealed;
-        TokenPassword.IsVisible = !(isRevealed);
-    }
-
     // Avalonia's clipboard is async; report the real outcome so notices and logs stay truthful.
     private async Task<bool> TryCopyAsync(string text)
     {
@@ -1793,12 +1523,54 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void CopyToken_Click(object sender, RoutedEventArgs e)
+    private void CopyToken_Click(object sender, RoutedEventArgs e)
     {
-        if (currentAccount?.AccessToken == null) return;
-        bool copied = await TryCopyAsync(currentAccount.AccessToken);
+        if (currentAccount != null) _ = CopyTokenOfAsync(currentAccount);
+    }
+
+    /// <summary>
+    /// Copy an account's NFA. A token that has expired (or is about to) is refreshed first, and the
+    /// fresh one is copied, so nobody is handed a dead code.
+    /// </summary>
+    private async Task CopyTokenOfAsync(SavedAccount account)
+    {
+        if (busy && !importingFiles) return;
+        string? token = account.AccessToken;
+        bool usable = GameInjector.TokenStillValid(token, TimeSpan.FromMinutes(2))
+                      || (!string.IsNullOrEmpty(token) && GameInjector.TokenExpiry(token) == null); // unreadable: trust it
+        if (!usable && account.CanRefresh)
+        {
+            if (importingFiles)
+            {
+                FindTile(account.Id)?.ShowCopyResult("Chờ làm mới");
+                ShowNotice("Mã cần làm mới. Thử sao chép lại khi lượt nhập kết thúc.", error: true);
+                return;
+            }
+            await RefreshAccountAsync(account, expiredCopy: true); // copies the new token itself
+            return;
+        }
+        if (string.IsNullOrEmpty(token))
+        {
+            ShowNotice("Tài khoản chưa có mã NFA và không có cookie/phiên Microsoft để làm mới.", error: true);
+            return;
+        }
+        bool copied = await TryCopyAsync(token);
         AddLog(copied ? ActivityEvent.TokenCopied : ActivityEvent.ClipboardFailed, copied ? ActivityLevel.Success : ActivityLevel.Warning);
-        ShowNotice(copied ? "Đã sao chép token." : "Clipboard đang bận. Bạn thử lại nhé.", success: copied);
+        FindTile(account.Id)?.ShowCopyResult(!copied ? "Thử lại" : usable ? "Đã chép ✓" : "Mã hết hạn");
+        if (!copied) ShowNotice("Clipboard đang bận. Bạn thử lại nhé.", error: true);
+        else if (!usable) ShowNotice("Đã sao chép, nhưng mã này đã hết hạn và tài khoản không làm mới được.", error: true);
+        else ShowNotice($"Đã sao chép mã NFA của {account.Username}.", success: true);
+    }
+
+    /// <summary>NFA state for display: text plus foreground/background colours.</summary>
+    private static (string Text, string Fg, string Bg) TokenState(string? token)
+    {
+        if (string.IsNullOrEmpty(token)) return ("Chưa có NFA", "MoonMuted", "MoonRaised");
+        if (GameInjector.TokenExpiry(token) is not { } exp) return ("Có NFA", "MoonAccent", "MoonRaised");
+        var left = exp - DateTimeOffset.UtcNow;
+        if (left <= TimeSpan.Zero) return ("NFA hết hạn", "MoonDanger", "MoonDangerSurface");
+        string text = left.TotalHours >= 1 ? $"NFA còn {(int)left.TotalHours} giờ" : $"NFA còn {Math.Max(1, (int)left.TotalMinutes)} phút";
+        return left < TimeSpan.FromHours(1) ? (text, "MoonWarning", "MoonWarningSurface") : (text, "MoonSuccess", "MoonSuccessSurface");
     }
     private static string ConvertCookiesToJson(string rawCookies)
     {
@@ -1913,48 +1685,19 @@ public partial class MainWindow : Window
     private void ClearLog_Click(object sender, RoutedEventArgs e)
     {
         activityLog.Clear();
-        ImportResultsList.Children.Clear();
-        ImportResultsPanel.IsVisible = false;
         LogEntries.Children.Clear();
         AddLog(ActivityEvent.LogsCleared);
     }
     #endregion
 
     #region Proxy Manager View & Operations
-    private void UpdateProxyPoolUI()
-    {
-        if (ProxyPoolBadge == null || ProxyPoolText == null || ProxyPoolIcon == null) return;
-        int count = proxies.Count;
-        if (ProxyBenefitText != null)
-            ProxyBenefitText.Text = count > 0
-                ? $"Đang có {count} proxy: làm mới đa luồng, tối đa {count} tài khoản cùng lúc."
-                : "Chưa có proxy: app dùng IP máy và làm mới lần lượt từng tài khoản (đơn luồng).";
-        if (count > 0)
-        {
-            ProxyPoolBadge.Background = Brush("#EDF7EE");
-            ProxyPoolText.Text = $"{count} Proxy";
-            ProxyPoolText.Foreground = Brush("#4E8C5C");
-            ProxyPoolIcon.Text = "🛡️";
-            ToolTip.SetTip(ProxyPoolBadge, $"{count} proxy: làm mới đa luồng, tối đa {count} tài khoản cùng lúc.");
-        }
-        else
-        {
-            ProxyPoolBadge.Background = Brush("#F1EAF7");
-            ProxyPoolText.Text = "IP máy";
-            ProxyPoolText.Foreground = Brush("#85719B");
-            ProxyPoolIcon.Text = "🌐";
-            ToolTip.SetTip(ProxyPoolBadge, "Chưa có proxy: dùng IP máy, làm mới đơn luồng.");
-        }
-    }
-
     private void ReloadProxyList()
     {
         proxies = ProxyStore.LoadAll();
         CategoryProxyCount.Text = proxies.Count.ToString();
-        ProxyTotalCountText.Text = $"{proxies.Count} proxy";
+        ProxyTotalCountText.Text = proxies.Count == 0 ? "Đang dùng kết nối trực tiếp" : $"{proxies.Count} proxy trong thư viện";
         int activeCount = proxies.Count(p => p.Status == "Hoạt động");
         ProxyLiveSummaryText.Text = $"{activeCount} hoạt động";
-        UpdateProxyPoolUI();
 
         EmptyProxyPlaceholder.IsVisible = proxies.Count == 0;
         ProxyListContainer.Children.Clear();
@@ -1969,12 +1712,11 @@ public partial class MainWindow : Window
     {
         var card = new Border
         {
-            Background = Brush("#FFFFFF"),
-            BorderBrush = Brush("#EBE3F2"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
+            Background = Brush("MoonInset"),
+            BorderBrush = Brush("MoonBorder"),
+            BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(12, 9, 12, 9),
-            Margin = new Thickness(0, 0, 0, 8)
+            Margin = new Thickness(0)
         };
 
         var grid = new Grid();
@@ -1987,18 +1729,18 @@ public partial class MainWindow : Window
         {
             Text = ProxyStore.GetDisplayAddress(proxy.Address),
             TextWrapping = TextWrapping.NoWrap,
-            FontSize = 12,
+            FontSize = 13,
             FontWeight = FontWeight.SemiBold,
-            Foreground = Brush("#3E354D"),
+            Foreground = Brush("MoonText"),
             TextTrimming = TextTrimming.CharacterEllipsis
         };
         var meta = new TextBlock
         {
             Text = proxy.LastChecked.HasValue
-                ? $"Đã test: {proxy.LastChecked.Value.ToLocalTime():dd/MM HH:mm:ss}  ·  Độ trễ: {proxy.LatencyText}"
+                ? $"Đã kiểm tra: {proxy.LastChecked.Value.ToLocalTime():dd/MM HH:mm:ss}  ·  Độ trễ: {proxy.LatencyText}"
                 : "Chưa kiểm tra",
             FontSize = 10,
-            Foreground = Brush("#9D8FA8"),
+            Foreground = Brush("MoonMuted"),
             Margin = new Thickness(0, 2, 0, 0)
         };
         info.Children.Add(addr);
@@ -2006,9 +1748,17 @@ public partial class MainWindow : Window
         Grid.SetColumn(info, 0);
         grid.Children.Add(info);
 
+        var (statusBackground, statusForeground) = proxy.Status switch
+        {
+            "Hoạt động" => ("MoonSuccessSurface", "MoonSuccess"),
+            "Chưa kiểm tra" or "Đã hủy" => ("MoonRaised", "MoonMuted"),
+            _ when proxy.FailureKind is ProxyCheckFailure.Blocked or ProxyCheckFailure.RateLimited or ProxyCheckFailure.RemoteError
+                => ("MoonWarningSurface", "MoonWarning"),
+            _ => ("MoonDangerSurface", "MoonDanger")
+        };
         var statusBadge = new Border
         {
-            Background = Brush(proxy.StatusBgColor),
+            Background = Brush(statusBackground),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(8, 3, 8, 3),
             VerticalAlignment = VerticalAlignment.Center,
@@ -2019,7 +1769,7 @@ public partial class MainWindow : Window
             Text = proxy.Status,
             FontSize = 10,
             FontWeight = FontWeight.SemiBold,
-            Foreground = Brush(proxy.StatusColor)
+            Foreground = Brush(statusForeground)
         };
         statusBadge.Child = statusText;
         Grid.SetColumn(statusBadge, 1);
@@ -2098,8 +1848,8 @@ public partial class MainWindow : Window
 
     private void ProxyManualMode_Click(object sender, RoutedEventArgs e)
     {
-        ProxyManualModeButton.Background = new SolidColorBrush(Color.FromRgb(220, 203, 239));
-        ProxyBulkModeButton.Background = new SolidColorBrush(Color.FromRgb(241, 235, 248));
+        ProxyManualModeButton.Background = Brush("MoonSelected");
+        ProxyBulkModeButton.Background = Brush("MoonRaised");
         ProxyManualForm.IsVisible = true;
         ProxyBulkInput.IsVisible = ProxyBulkActions.IsVisible = false;
         ProxyHostInput.Focus();
@@ -2107,8 +1857,8 @@ public partial class MainWindow : Window
 
     private void ProxyBulkMode_Click(object sender, RoutedEventArgs e)
     {
-        ProxyBulkModeButton.Background = new SolidColorBrush(Color.FromRgb(220, 203, 239));
-        ProxyManualModeButton.Background = new SolidColorBrush(Color.FromRgb(241, 235, 248));
+        ProxyBulkModeButton.Background = Brush("MoonSelected");
+        ProxyManualModeButton.Background = Brush("MoonRaised");
         ProxyManualForm.IsVisible = false;
         ProxyBulkInput.IsVisible = ProxyBulkActions.IsVisible = true;
         ProxyInputText.Focus();
@@ -2309,10 +2059,260 @@ public partial class MainWindow : Window
     }
     #endregion
 
+    #region Connect account to a running game
+    private bool gameInjecting;
+    private bool returnToGalleryAfterGame;
+    private int gameDialogRevision;
+
+    private async void ConnectGame_Click(object sender, RoutedEventArgs e)
+    {
+        if ((busy && !importingFiles) || gameInjecting || currentAccount == null) return;
+        var account = currentAccount;
+        GameOverlaySubtitle.Text = $"Tài khoản: {(string.IsNullOrWhiteSpace(account.Username) ? "(chưa có tên)" : account.Username)}";
+        GameLogBorder.IsVisible = false;
+        GameOverlay.IsVisible = true;
+        GameCloseButton.Focus();
+        await ScanGamesAsync(account);
+    }
+
+    private void GameRescan_Click(object sender, RoutedEventArgs e)
+    {
+        if (gameInjecting || currentAccount == null) return;
+        _ = ScanGamesAsync(currentAccount);
+    }
+
+    private void GameClose_Click(object sender, RoutedEventArgs e)
+    {
+        if (gameInjecting) return;
+        gameDialogRevision++;
+        GameOverlay.IsVisible = false;
+        if (returnToGalleryAfterGame)
+        {
+            returnToGalleryAfterGame = false;
+            var tile = FindTile(currentAccount?.Id);
+            SelectAccount(null);
+            if (tile != null) tile.FocusGameButton(); else SearchBox.Focus();
+        }
+        else ConnectGameButton.Focus();
+    }
+
+    private async Task ScanGamesAsync(SavedAccount account)
+    {
+        int revision = ++gameDialogRevision;
+        GameList.Children.Clear();
+        GameLogBorder.IsVisible = false;
+        GameRescanButton.IsEnabled = false;
+        GameProgress.IsVisible = true;
+        SetGameStatus("Đang tìm Java (JDK) và game đang mở…");
+
+        if (!GameInjector.AgentAvailable)
+        {
+            GameProgress.IsVisible = false;
+            GameRescanButton.IsEnabled = true;
+            SetGameStatus("Thiếu thành phần đưa tài khoản vào game (mc-session-agent.jar). Hãy cài lại app từ bộ cài mới nhất.");
+            return;
+        }
+
+        var jdk = GameInjector.FindJdkBin();
+        if (jdk == null)
+        {
+            GameProgress.IsVisible = false;
+            GameRescanButton.IsEnabled = true;
+            SetGameStatus("Chưa tìm thấy JDK trên máy. Tính năng này cần một bộ JDK (Java 17 trở lên) để kết nối vào game. "
+                + "Bạn cài Temurin/Adoptium JDK rồi bấm “Tìm lại game”.");
+            return;
+        }
+
+        List<GameProcess> games;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            games = await GameInjector.FindGamesAsync(jdk, cts.Token);
+        }
+        catch (Exception ex)
+        {
+            if (revision != gameDialogRevision) return;
+            GameProgress.IsVisible = false;
+            GameRescanButton.IsEnabled = true;
+            LogError(ActivityEvent.UnexpectedFailure, ex);
+            SetGameStatus("Chưa quét được tiến trình game. Bạn thử lại nhé.");
+            return;
+        }
+
+        if (revision != gameDialogRevision) return;
+        GameProgress.IsVisible = false;
+        GameRescanButton.IsEnabled = true;
+
+        if (games.Count == 0)
+        {
+            SetGameStatus("Không thấy Minecraft nào đang mở. Hãy mở game, vào tới màn hình chính, rồi bấm “Tìm lại game”.");
+            return;
+        }
+
+        SetGameStatus(games.Count == 1
+            ? "Đã thấy 1 game đang mở. Bấm để đưa tài khoản vào:"
+            : $"Đã thấy {games.Count} game đang mở. Chọn cửa sổ bạn muốn đưa tài khoản vào:");
+        foreach (var game in games)
+        {
+            var button = new Button
+            {
+                Content = GameButtonText(game.Label, game.Pid),
+                Tag = game.Pid,
+                Classes = { "primary" },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(12, 10, 12, 10),
+                Margin = new Thickness(0, 0, 0, 6),
+                FontSize = 12
+            };
+            button.Click += (_, _) => _ = InjectIntoAsync(account, jdk, game);
+            GameList.Children.Add(button);
+        }
+    }
+
+    private async Task InjectIntoAsync(SavedAccount account, string jdkBin, GameProcess game)
+    {
+        if (gameInjecting) return;
+        if (string.IsNullOrWhiteSpace(account.Uuid))
+        {
+            SetGameStatus("Tài khoản này chưa có UUID, không đưa vào game được. Hãy làm mới tài khoản trước.");
+            return;
+        }
+        gameInjecting = true;
+        GameList.IsEnabled = false;
+        GameRescanButton.IsEnabled = false;
+        GameCloseButton.IsEnabled = false;
+        GameProgress.IsVisible = true;
+        GameLogBorder.IsVisible = false;
+
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+
+            // A server login only works with a live token. Reuse the saved one while it has time left;
+            // refresh (a slow Microsoft round trip) only when it is missing or about to expire.
+            string? token = account.AccessToken;
+            if (account.CanRefresh && !GameInjector.TokenStillValid(token, TimeSpan.FromMinutes(10)))
+            {
+                SetGameStatus("Đang làm mới mã đăng nhập cho tài khoản…");
+                try
+                {
+                    string? proxyAddr = ProxyStore.GetNextRotatingProxy()?.Address;
+                    var progress = new Progress<string>(message => activityLog.Trace("Game account refresh", message));
+                    var (result, newRefresh) = await RefreshAccountCoreAsync(account, proxyAddr, progress, cts.Token);
+                    token = result.AccessToken;
+                    CookieStore.UpdateStatus(account.Id, "Hoạt động", result.AccessToken, proxyAddr, newRefresh);
+                    ReloadAccountsList(account.Id);
+                }
+                catch (Exception ex)
+                {
+                    LogError(ActivityEvent.RefreshFailed, ex);
+                    if (string.IsNullOrEmpty(token))
+                    {
+                        SetGameStatus("Chưa làm mới được mã đăng nhập và tài khoản chưa có mã cũ. Bạn kiểm tra cookie/refresh token rồi thử lại.");
+                        return;
+                    }
+                }
+            }
+            if (string.IsNullOrEmpty(token))
+            {
+                SetGameStatus("Tài khoản chưa có mã đăng nhập (token). Hãy làm mới tài khoản trước.");
+                return;
+            }
+
+            SetGameStatus($"Đang đưa tài khoản vào {game.Label}…");
+            string windowTitle = account.Username + GameInjector.WindowTitleSuffix;
+            byte[]? windowIcon = await BuildWindowIconAsync(account);
+            var inject = await GameInjector.InjectAsync(jdkBin, game.Pid, account.Username, account.Uuid, token,
+                windowTitle, windowIcon, cts.Token);
+
+            GameLogText.Text = string.IsNullOrWhiteSpace(inject.Log) ? (inject.Ok ? "Hoàn tất." : "Không rõ lý do.") : inject.Log;
+            GameLogBorder.IsVisible = true;
+            if (inject.Ok)
+            {
+                SetGameStatus($"✓ Đã đưa {account.Username} vào game. Vào server ngay bây giờ sẽ dùng tài khoản này.");
+                // The game now carries this account's name; show it on its button straight away.
+                foreach (var child in GameList.Children)
+                    if (child is Button b && Equals(b.Tag, game.Pid))
+                        b.Content = GameButtonText(GameInjector.GameLabel(account.Username, game.Version), game.Pid);
+                AddLog(ActivityEvent.TokenCopied, ActivityLevel.Success);
+                ShowNotice($"Đã đưa {account.Username} vào game đang mở.", success: true);
+            }
+            else
+            {
+                SetGameStatus("Chưa đưa được tài khoản vào game. Xem chi tiết bên dưới.");
+                AddLog(ActivityEvent.ProcessingFailed, ActivityLevel.Warning, ActivityFailure.Unexpected);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            SetGameStatus("Quá thời gian chờ khi đưa tài khoản vào game. Bạn thử lại nhé.");
+        }
+        catch (Exception ex)
+        {
+            LogError(ActivityEvent.UnexpectedFailure, ex);
+            SetGameStatus("Có lỗi khi đưa tài khoản vào game. Bạn thử lại nhé.");
+        }
+        finally
+        {
+            gameInjecting = false;
+            GameList.IsEnabled = true;
+            GameRescanButton.IsEnabled = true;
+            GameCloseButton.IsEnabled = true;
+            GameProgress.IsVisible = false;
+        }
+    }
+
+    private static string GameButtonText(string label, string pid) => $"🎮  {label}  ({pid})";
+
+    /// <summary>The account's skin face as packed RGBA icon data for the game window, or null if unavailable.</summary>
+    private static async Task<byte[]?> BuildWindowIconAsync(SavedAccount account)
+    {
+        string skinId = !string.IsNullOrWhiteSpace(account.Uuid) ? account.Uuid : account.Username;
+        if (string.IsNullOrWhiteSpace(skinId)) return null;
+        try
+        {
+            var bitmap = await LoadAvatarAsync(skinId, 64);
+            if (bitmap == null) return null;
+            int w = bitmap.PixelSize.Width, h = bitmap.PixelSize.Height;
+            if (w <= 0 || h <= 0 || w > 512 || h > 512) return null;
+
+            var pixels = new byte[w * h * 4];
+            var pin = System.Runtime.InteropServices.GCHandle.Alloc(pixels, System.Runtime.InteropServices.GCHandleType.Pinned);
+            try { bitmap.CopyPixels(new PixelRect(0, 0, w, h), pin.AddrOfPinnedObject(), pixels.Length, w * 4); }
+            finally { pin.Free(); }
+
+            // Avalonia hands back BGRA unless the bitmap says RGBA; GLFW wants straight RGBA.
+            bool bgra = bitmap.Format != Avalonia.Platform.PixelFormats.Rgba8888;
+            bool premultiplied = bitmap.AlphaFormat == Avalonia.Platform.AlphaFormat.Premul;
+            for (int i = 0; i < pixels.Length; i += 4)
+            {
+                if (bgra) (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+                byte a = pixels[i + 3];
+                if (premultiplied && a is > 0 and < 255)
+                    for (int c = 0; c < 3; c++) pixels[i + c] = (byte)Math.Min(255, pixels[i + c] * 255 / a);
+            }
+            return GameInjector.PackIcon(pixels, w, h);
+        }
+        catch
+        {
+            return null; // the icon is cosmetic; never block the account swap over it
+        }
+    }
+
+    private void SetGameStatus(string message)
+    {
+        GameStatusText.Text = message;
+        GameStatusText.IsVisible = true;
+    }
+    #endregion
+
     #region UI Helpers & Logging
     private void SetBusy(bool value)
     {
         busy = value;
+        foreach (var tile in AccountsListContainer.Children.OfType<AccountTile>())
+            tile.SetActionsAvailable(!value || importingFiles);
         WorkProgress.IsVisible = value;
         WorkProgress.IsIndeterminate = value;
         RefreshButton.IsEnabled = !value && currentAccount != null && currentAccount.CanRefresh;
@@ -2323,6 +2323,7 @@ public partial class MainWindow : Window
         SelectAllCheck.IsEnabled = !value;
         DeleteButton.IsEnabled = !value && currentAccount != null;
         ExportCookieButton.IsEnabled = !value && currentAccount != null && !string.IsNullOrEmpty(currentAccount.RawCookies);
+        ConnectGameButton.IsEnabled = (!value || importingFiles) && currentAccount != null && (!string.IsNullOrEmpty(currentAccount.AccessToken) || currentAccount.CanRefresh);
     }
 
     private static string FriendlyFailure(Exception exception) => SessionActivityLog.ClassifyFailure(exception) switch
@@ -2343,70 +2344,153 @@ public partial class MainWindow : Window
     };
     private void LogProgress(string message)
     {
+        activityLog.Trace("Progress", message);
         var step = SessionActivityLog.ProgressEvent(message);
         if (step.HasValue) AddLog(step.Value);
     }
 
     private void LogError(ActivityEvent evt, Exception exception, long? durationMs = null)
-        => AddLog(evt, ActivityLevel.Error, SessionActivityLog.ClassifyFailure(exception), SessionActivityLog.GetHttpStatus(exception), durationMs);
+    {
+        activityLog.TraceException(evt.ToString(), exception);
+        AddLog(evt, ActivityLevel.Error, SessionActivityLog.ClassifyFailure(exception), SessionActivityLog.GetHttpStatus(exception), durationMs);
+    }
 
     private void AddLog(ActivityEvent evt, ActivityLevel level = ActivityLevel.Info,
         ActivityFailure failure = ActivityFailure.None, int? httpStatus = null,
         long? durationMs = null, int? itemCount = null)
         => AppendLogEntry(activityLog.Record(evt, level, failure, httpStatus, durationMs, itemCount));
 
-    private void AppendLogEntry(ActivityEntry entry)
+    private void AppendLogEntry(ActivityEntry entry, IReadOnlyList<ImportFileIssue>? importIssues = null)
     {
         bool follow = LogScroll.ScrollBarMaximum.Y - LogScroll.Offset.Y < 20;
-        var row = new Grid { Margin = new Thickness(8, 10, 8, 10) };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(66) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(13) });
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.Children.Add(new TextBlock { Text = entry.Time.ToLocalTime().ToString("HH:mm:ss"), FontSize = 10, Foreground = Brush("#B09CBE"), Margin = new Thickness(0, 2, 0, 0) });
-        var color = entry.Level switch
+        var row = new Grid
         {
-            ActivityLevel.Error => "#C67C96", ActivityLevel.Warning => "#CBA268",
-            ActivityLevel.Success => "#8EAC7D", _ => "#B59BCC"
+            ColumnDefinitions = new ColumnDefinitions("58,*,Auto"),
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
+            ColumnSpacing = 10,
+            Margin = new Thickness(8, 9)
         };
-        var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = Brush(color), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) };
-        Grid.SetColumn(dot, 1);
-        row.Children.Add(dot);
-        var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = entry.Message, FontSize = 12, Foreground = Brush("#705883"), TextWrapping = TextWrapping.Wrap });
-        text.Children.Add(new TextBlock { Text = entry.Detail, FontSize = 10, Foreground = Brush("#AA94B8"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0) });
-        Grid.SetColumn(text, 2);
-        row.Children.Add(text);
-        LogEntries.Children.Add(row);
+        row.Children.Add(new TextBlock { Text = entry.Time.ToLocalTime().ToString("HH:mm:ss"), Foreground = Brush("MoonMuted"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+        var message = new TextBlock { Text = entry.Message, FontSize = 13, Foreground = Brush("MoonText"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(message, 1);
+        row.Children.Add(message);
+
+        var details = new StackPanel();
+        if (entry.Failure != ActivityFailure.None || entry.HttpStatus != null || entry.DurationMs != null || entry.ItemCount != null)
+            details.Children.Add(new TextBlock { Text = entry.Detail, FontSize = 11, Foreground = Brush("MoonMuted"), Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap });
+        if (importIssues is { Count: > 0 })
+        {
+            // File names and per-file reasons are available only in the current UI session.
+            details.Children.Add(BuildImportIssueDetails(importIssues));
+        }
+        Grid.SetRow(details, 1);
+        Grid.SetColumn(details, 1);
+        Grid.SetColumnSpan(details, 2);
+        row.Children.Add(details);
+
+        var (label, background, ink) = entry.Level switch
+        {
+            ActivityLevel.Error => ("Lỗi", "MoonDangerSurface", "MoonDanger"),
+            ActivityLevel.Warning => ("Cảnh báo", "MoonWarningSurface", "MoonWarning"),
+            ActivityLevel.Success => ("Thành công", "MoonSuccessSurface", "MoonSuccess"),
+            _ => ("Thông tin", "MoonRaised", "MoonMuted")
+        };
+        var badge = MakeChip(label, background, ink, 11);
+        badge.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(badge, 2);
+        row.Children.Add(badge);
+        ToolTip.SetTip(row, entry.Detail);
+        LogEntries.Children.Add(new Border { Child = row, BorderThickness = new Thickness(0,0,0,1), BorderBrush = Brush("MoonBorder") });
         while (LogEntries.Children.Count > SessionActivityLog.MaxEntries) LogEntries.Children.RemoveAt(0);
         RefreshLogMetadata();
         if (follow) LogScroll.ScrollToEnd();
+    }
+
+    private Control BuildImportIssueDetails(IReadOnlyList<ImportFileIssue> issues)
+    {
+        const int visibleCount = 6;
+        var rows = new StackPanel();
+        rows.Children.Add(ImportIssueRow("Tên file", "Nguyên nhân", isHeader: true));
+        foreach (var issue in issues.Take(visibleCount))
+            rows.Children.Add(ImportIssueRow(issue.FileName, issue.Reason));
+
+        if (issues.Count > visibleCount)
+        {
+            var more = new StackPanel { IsVisible = false };
+            string showMore = $"Xem thêm {issues.Count - visibleCount} file lỗi";
+            var toggle = new Button
+            {
+                Content = showMore, HorizontalAlignment = HorizontalAlignment.Left,
+                Foreground = Brush("MoonAccent"), Background = Brush("MoonRaised"),
+                Padding = new Thickness(10, 5), Margin = new Thickness(0, 6, 0, 0)
+            };
+            toggle.Click += (_, _) =>
+            {
+                if (more.Children.Count == 0)
+                    foreach (var issue in issues.Skip(visibleCount))
+                        more.Children.Add(ImportIssueRow(issue.FileName, issue.Reason));
+                more.IsVisible = !more.IsVisible;
+                toggle.Content = more.IsVisible ? "Thu gọn" : showMore;
+            };
+            rows.Children.Add(toggle);
+            rows.Children.Add(more);
+        }
+
+        return new Border
+        {
+            Child = rows, Background = Brush("MoonInset"), CornerRadius = new CornerRadius(7),
+            Padding = new Thickness(12, 4), Margin = new Thickness(0, 8, 0, 1)
+        };
+    }
+
+    private Control ImportIssueRow(string name, string reason, bool isHeader = false)
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("2*,3*"), ColumnSpacing = 14 };
+        row.ColumnDefinitions[0].MaxWidth = 300;
+        TextBlock Cell(string value)
+        {
+            TextBlock cell = isHeader ? new TextBlock() : new SelectableTextBlock();
+            cell.Text = value;
+            cell.Foreground = Brush(isHeader ? "MoonMuted" : "MoonText");
+            cell.FontSize = isHeader ? 11 : 12;
+            cell.FontWeight = isHeader ? FontWeight.SemiBold : FontWeight.Normal;
+            cell.TextWrapping = TextWrapping.Wrap;
+            return cell;
+        }
+        row.Children.Add(Cell(name));
+        var explanation = Cell(reason);
+        Grid.SetColumn(explanation, 1);
+        row.Children.Add(explanation);
+        return new Border
+        {
+            Child = row, Padding = new Thickness(0, 6),
+            BorderBrush = Brush("MoonBorder"), BorderThickness = new Thickness(0, isHeader ? 0 : 1, 0, 0)
+        };
     }
 
     private void RefreshLogMetadata()
     {
         int count = activityLog.Entries.Count;
         CategoryLogCount.Text = count.ToString();
-        LogSessionText.Text = $"Phiên {activityLog.SessionId}  ·  {count} sự kiện";
-        LogStatusText.Text = activityLog.CanPersist
-            ? "Log được lưu trên máy, giữ tối đa 10 phiên gần nhất. Chỉ xuất và gửi khi bạn chủ động chọn."
-            : "Chưa ghi được log ra ổ đĩa. Phiên này vẫn xem và xuất được trong ứng dụng.";
+        LogSessionText.Text = $"{count} sự kiện";
+        ToolTip.SetTip(LogSessionText, $"Phiên {activityLog.SessionId}");
     }
 
     private async void ExportLog_Click(object sender, RoutedEventArgs e)
     {
-        var file = await PickSaveFileAsync("Xuất log an toàn để báo lỗi", $"minecraft-report-{DateTime.Now:yyyyMMdd-HHmmss}.txt",
-            new FilePickerFileType("Nhật ký (*.txt)") { Patterns = ["*.txt"] });
-        if (file == null) return;
         try
         {
-            await WriteTextAsync(file, activityLog.ToReport());
+            var file = await PickSaveFileAsync("Xuất nhật ký debug", $"minecraft-debug-{DateTime.Now:yyyyMMdd-HHmmss}.txt",
+                new FilePickerFileType("Nhật ký (*.txt)") { Patterns = ["*.txt"] });
+            if (file == null) return;
+            await WriteTextAsync(file, activityLog.ToDebugReport());
             AddLog(ActivityEvent.LogExported, ActivityLevel.Success);
-            LogStatusText.Text = "Đã xuất log. Bạn có thể đính kèm tệp khi báo lỗi; app không tự tải tệp lên mạng.";
+            ShowNotice("Đã xuất nhật ký.", success: true);
         }
         catch (Exception ex)
         {
             LogError(ActivityEvent.FileReadFailed, ex);
-            LogStatusText.Text = "Chưa xuất được log. Bạn thử chọn thư mục có quyền ghi nhé.";
+            ShowNotice("Chưa xuất được nhật ký. Hãy chọn thư mục có quyền ghi.", error: true);
         }
     }
 
@@ -2420,12 +2504,13 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             LogError(ActivityEvent.FileReadFailed, ex);
-            LogStatusText.Text = "Chưa mở được thư mục log. Bạn vẫn có thể dùng nút xuất log.";
+            ShowNotice("Chưa mở được thư mục nhật ký.", error: true);
         }
     }
 
     internal void RecordUnhandledException(Exception exception)
     {
+        activityLog.TraceException(nameof(ActivityEvent.UnexpectedFailure), exception);
         var entry = activityLog.Record(ActivityEvent.UnexpectedFailure, ActivityLevel.Error,
             SessionActivityLog.ClassifyFailure(exception), SessionActivityLog.GetHttpStatus(exception));
         Dispatcher.UIThread.Post(() => AppendLogEntry(entry));
@@ -2442,9 +2527,8 @@ public partial class MainWindow : Window
     private void ShowNotice(string message, bool error = false, bool success = false)
     {
         NoticeText.Text = message;
-        NoticeBorder.Background = Brush(error ? "#FBEAF0" : success ? "#EDF4E8" : "#F2EDF8");
-        NoticeText.Foreground = NoticeIcon.Foreground = Brush(error ? "#B16A84" : success ? "#6E8A61" : "#8C799F");
-        NoticeIcon.Text = error ? "!" : success ? "✓" : "♡";
+        NoticeIcon.Foreground = Brush(error ? "MoonWarning" : success ? "MoonSuccess" : "MoonAccent");
+        NoticeIcon.Text = error ? "!" : success ? "✓" : "●";
     }
 
     private void Window_Closing(object? sender, WindowClosingEventArgs e)
@@ -2550,6 +2634,12 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Escape && GameOverlay.IsVisible)
+        {
+            if (!gameInjecting) GameClose_Click(this, e);
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape && TagOverlay.IsVisible)
         {
             TagOverlay.IsVisible = false;
@@ -2578,6 +2668,12 @@ public partial class MainWindow : Window
         {
             CloseAuthor_Click(this, e);
             e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && CookieView.IsVisible && AccountDetailPane.IsVisible)
+        {
+            BackToGallery_Click(this, e);
+            e.Handled = true;
         }
     }
     private void GitHubCredit_Click(object sender, RoutedEventArgs e)
@@ -2588,20 +2684,17 @@ public partial class MainWindow : Window
 
     private void LayoutRoot_SizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        var SidebarColumn = MainWorkspace.ColumnDefinitions[0];
-        var AccountsColumn = AccountWorkspace.ColumnDefinitions[0];
-        var compact = e.NewSize.Width < 1000;
-        SidebarColumn.Width = new GridLength(compact ? 164 : 200);
-        var narrow = e.NewSize.Width < 900;
-        AccountsColumn.MaxWidth = narrow ? double.PositiveInfinity : 440;
-        AccountsColumn.Width = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(compact ? 250 : 320);
-        AccountWorkspace.ColumnDefinitions[1].Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        AccountWorkspace.RowDefinitions[1].Height = narrow ? new GridLength(1.3, GridUnitType.Star) : new GridLength(0);
-        Grid.SetRow(AccountDetailPane, narrow ? 1 : 0);
-        Grid.SetColumn(AccountDetailPane, narrow ? 0 : 1);
-
-
+        FolderLabel.IsVisible = e.NewSize.Width >= 760;
+        LayoutRoot.Classes.Set("compact", e.NewSize.Width < 770 || e.NewSize.Height < 620);
+        bool stackFilters = e.NewSize.Width < 900;
+        GalleryFilterToggle.IsVisible = stackFilters;
+        GalleryFilterChoices.IsVisible = !stackFilters || compactFiltersOpen;
+        Grid.SetColumn(GalleryFilterChoices, stackFilters ? 0 : 1);
+        Grid.SetColumnSpan(GalleryFilterChoices, stackFilters ? 3 : 1);
+        Grid.SetRow(GalleryFilterChoices, stackFilters ? 1 : 0);
+        GalleryFilterChoices.Margin = stackFilters ? new Thickness(-6, 7, 0, 0) : default;
     }
+
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void Maximize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

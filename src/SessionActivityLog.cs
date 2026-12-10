@@ -19,7 +19,7 @@ internal enum ActivityEvent
     ProxyCheckPassed, ProxyCheckFailed, ProxyCheckCanceled, ProxyAdded,
     ProxyRemoved, ProxiesCleared, UpdateAvailable, UpdateDownloadStarted,
     UpdateDownloadFinished, UpdateFailed, UpdateCanceled, UpdatePreviewEnabled,
-    UpdatePreviewDisabled, LogsCleared, LogExported, ProxyResultNotSaved
+    UpdatePreviewDisabled, LogsCleared, LogExported, ProxyResultNotSaved, ImportBatchFinished
 }
 
 internal enum ActivityLevel { Info, Success, Warning, Error }
@@ -29,6 +29,20 @@ internal enum ActivityFailure
     None, InvalidInput, Timeout, Canceled, Network, Dns, Connection, Tls,
     ProxyAuthentication, ProxyBlocked, RateLimited, RemoteService, ProxyTunnel,
     FileAccess, AuthenticationRequired, NoGameLicense, InvalidServiceResponse, Unexpected
+}
+
+internal sealed record ImportBatchCounts
+{
+    internal ImportBatchCounts(int imported, int failed, int unprocessed)
+    {
+        Imported = Math.Max(0, imported);
+        Failed = Math.Max(0, failed);
+        Unprocessed = Math.Max(0, unprocessed);
+    }
+
+    internal int Imported { get; }
+    internal int Failed { get; }
+    internal int Unprocessed { get; }
 }
 
 // Every stored field has a closed vocabulary or a validated numeric type.
@@ -42,7 +56,20 @@ internal sealed record ActivityEntry(
     long? DurationMs,
     int? ItemCount)
 {
-    public string Message => SessionActivityLog.EventMessage(Event);
+    internal ImportBatchCounts? ImportBatch { get; init; }
+
+    public string Message
+    {
+        get
+        {
+            if (ImportBatch is not { } batch) return SessionActivityLog.EventMessage(Event);
+
+            var summary = FormattableString.Invariant($"Đã nhập {batch.Imported} tài khoản · {batch.Failed} file lỗi");
+            return batch.Unprocessed > 0
+                ? summary + FormattableString.Invariant($" · {batch.Unprocessed} file chưa xử lý")
+                : summary;
+        }
+    }
     public string Detail
     {
         get
@@ -66,6 +93,7 @@ internal sealed class SessionActivityLog
     private static readonly Encoding Utf8 = new UTF8Encoding(false);
     private readonly object gate = new();
     private readonly List<ActivityEntry> entries = new();
+    private readonly StringBuilder diagnostics = new();
     private readonly string appVersion;
     private bool canPersist;
     private bool truncated;
@@ -100,12 +128,25 @@ internal sealed class SessionActivityLog
         if (!Enum.IsDefined(evt)) evt = ActivityEvent.UnexpectedFailure;
         if (!Enum.IsDefined(level)) level = ActivityLevel.Error;
         if (!Enum.IsDefined(failure)) failure = ActivityFailure.Unexpected;
-        var entry = new ActivityEntry(DateTimeOffset.Now, evt, level, failure,
+        return Store(new ActivityEntry(DateTimeOffset.Now, evt, level, failure,
             httpStatus is >= 100 and <= 599 ? httpStatus : null,
             durationMs is >= 0 and <= 86400000 ? durationMs : null,
-            itemCount is >= 0 and <= 1000000 ? itemCount : null);
+            itemCount is >= 0 and <= 1000000 ? itemCount : null));
+    }
+
+    internal ActivityEntry RecordImportBatch(int imported, int failed, int unprocessed)
+    {
+        var batch = new ImportBatchCounts(imported, failed, unprocessed);
+        var level = batch.Failed > 0 || batch.Unprocessed > 0 ? ActivityLevel.Warning : ActivityLevel.Success;
+        return Store(new ActivityEntry(DateTimeOffset.Now, ActivityEvent.ImportBatchFinished, level,
+            ActivityFailure.None, null, null, null) { ImportBatch = batch });
+    }
+
+    private ActivityEntry Store(ActivityEntry entry)
+    {
         lock (gate)
         {
+            diagnostics.AppendLine(Format(entry));
             entries.Add(entry);
             bool rewrite = entries.Count > MaxEntries;
             if (rewrite)
@@ -132,11 +173,51 @@ internal sealed class SessionActivityLog
         lock (gate) return ReportUnsafe();
     }
 
+    internal void Trace(string operation, string message)
+    {
+        string line = $"[{DateTimeOffset.Now:O}] [{operation}] {message}";
+        lock (gate) diagnostics.AppendLine(line);
+    }
+
+    internal void TraceException(string operation, Exception exception)
+    {
+        var detail = new StringBuilder();
+        AppendException(detail, exception);
+        Trace(operation, detail.ToString());
+    }
+
+    internal string ToDebugReport()
+    {
+        lock (gate)
+            return "Minecraft Account Manager — Debug log" + Environment.NewLine
+                + $"Session: {SessionId} | App: {appVersion} | .NET: {Environment.Version} | {RuntimeInformation.OSDescription} / {RuntimeInformation.ProcessArchitecture}"
+                + Environment.NewLine + Environment.NewLine + diagnostics.ToString();
+    }
+
+    private static void AppendException(StringBuilder output, Exception exception)
+    {
+        output.Append(exception.GetType().FullName).Append($" (HRESULT 0x{exception.HResult:X8})");
+        if (exception is HttpRequestException request)
+        {
+            output.Append($" [{request.HttpRequestError}]");
+            if (request.StatusCode is { } status) output.Append($" [HTTP {(int)status}]");
+        }
+        output.Append(": ").AppendLine(exception.Message);
+        if (exception.StackTrace is { } stack) output.AppendLine(stack);
+        if (exception is AggregateException aggregate)
+        {
+            foreach (var inner in aggregate.InnerExceptions) AppendException(output, inner);
+        }
+        else if (exception.InnerException is { } inner)
+            AppendException(output, inner);
+    }
+
     internal void Clear()
     {
         lock (gate)
         {
             entries.Clear();
+            diagnostics.Clear();
             truncated = false;
             try
             {
@@ -298,6 +379,7 @@ internal sealed class SessionActivityLog
         ActivityEvent.LogsCleared => "Đã làm sạch nhật ký của phiên hiện tại",
         ActivityEvent.LogExported => "Đã xuất báo cáo hoạt động",
         ActivityEvent.ProxyResultNotSaved => "Chưa lưu được kết quả kiểm tra proxy",
+        ActivityEvent.ImportBatchFinished => "Đã hoàn tất lượt nhập tài khoản",
         _ => "Sự kiện không xác định"
     };
 }

@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MinecraftSessionTool.WorldBanner" IsHitTestVisible="False" ClipToBounds="True">
+  <Grid ColumnDefinitions="73*,27*">
+    <Grid.Background>
+      <LinearGradientBrush StartPoint="12%,0%" EndPoint="82%,100%">
+        <GradientStop Offset="0" Color="#282D44" />
+        <GradientStop Offset=".58" Color="#363B54" />
+        <GradientStop Offset="1" Color="#424455" />
+      </LinearGradientBrush>
+    </Grid.Background>
+
+    <Border Grid.ColumnSpan="2">
+      <Border.Background>
+        <RadialGradientBrush Center="74%,22%" GradientOrigin="74%,22%" RadiusX="42%" RadiusY="100%">
+          <GradientStop Offset="0" Color="#687087" />
+          <GradientStop Offset=".38" Color="#535774" />
+          <GradientStop Offset="1" Color="#00484960" />
+        </RadialGradientBrush>
+      </Border.Background>
+    </Border>
+
+    <!-- Keep the starlight details at their native size as the skyline below scales. -->
+    <Canvas Grid.ColumnSpan="2" Width="172" Height="89" HorizontalAlignment="Left" Margin="17,0,0,0">
+      <Path Canvas.Left="0" Canvas.Top="0" Fill="#8691AB"
+            Data="M0,10 h1 v1 h-1 Z M77,7 h2 v2 h-2 Z M116,17 h1 v1 h-1 Z M168,7 h1 v1 h-1 Z" />
+      <Path Canvas.Left="17" Canvas.Top="0" Fill="#687693"
+            Data="M0,23 h1 v1 h-1 Z M43,15 h2 v2 h-2 Z M113,27 h1 v1 h-1 Z" />
+    </Canvas>
+    <Canvas Grid.ColumnSpan="2" Width="208" Height="89" HorizontalAlignment="Center">
+      <Path Canvas.Left="0" Canvas.Top="0" Fill="#98A3BC"
+            Data="M0,15 h2 v2 h-2 Z M62,6 h1 v1 h-1 Z M113,22 h1 v1 h-1 Z M172,8 h2 v2 h-2 Z" />
+      <Path Canvas.Left="21" Canvas.Top="0" Fill="#74819D"
+            Data="M0,30 h1 v1 h-1 Z M39,23 h1 v1 h-1 Z M114,11 h2 v2 h-2 Z M186,31 h1 v1 h-1 Z" />
+    </Canvas>
+    <Canvas Grid.Column="1" Width="142" Height="89" HorizontalAlignment="Left" Margin="19,0,0,0">
+      <Path Fill="#A2ADC3" Data="M0,34 h1 v1 h-1 Z M28,10 h2 v2 h-2 Z M84,4 h1 v1 h-1 Z M121,16 h2 v2 h-2 Z" />
+      <Path Canvas.Left="47" Fill="#8794B1" Data="M0,32 h2 v2 h-2 Z M35,23 h1 v1 h-1 Z M92,32 h1 v1 h-1 Z" />
+    </Canvas>
+
+    <!-- One continuous skyline across the title and navigation rows. -->
+    <Viewbox Grid.ColumnSpan="2" Stretch="Fill">
+      <Canvas Width="960" Height="89">
+        <Path Fill="#4B526C"
+              Data="M0,62 L34,58 H56 L69,52 H80 L94,47 H115 L137,51 H158 L186,57 H205 L227,61 H272 L298,56 H313 L334,48 H350 L374,44 H390 L407,49 H425 L448,56 H473 L500,60 H535 L558,55 H579 L602,51 H624 L644,54 H662 L690,61 H728 L748,55 H773 L791,47 H812 L837,41 H857 L876,44 H894 L917,49 H938 L960,54 V89 H0 Z" />
+        <Path Fill="#40485F"
+              Data="M0,68 H25 L46,65 H69 L92,69 H116 L150,75 H192 L213,72 H239 L264,67 H286 L312,61 H330 L345,58 H369 L394,62 H410 L439,68 H463 L486,72 H512 L534,68 H562 L583,65 H605 L627,68 H655 L681,72 H712 L738,67 H754 L774,63 H801 L829,66 H848 L875,71 H910 L937,66 H960 V89 H0 Z" />
+        <Path Fill="#333B51"
+              Data="M0,80 H24 L47,76 H65 L90,73 H119 L144,77 H165 L195,82 H222 L249,79 H272 L300,75 H325 L345,77 H369 L395,81 H429 L454,77 H471 L491,74 H515 L546,78 H566 L591,82 H625 L649,79 H685 L716,75 H743 L772,79 H797 L824,82 H855 L880,78 H901 L922,75 H940 L960,78 V89 H0 Z" />
+        <Path Fill="#2B3041"
+              Data="M0,85 H27 L52,82 H84 L113,84 H140 L169,86 H221 L249,83 H286 L311,85 H345 L370,87 H406 L437,84 H472 L504,86 H542 L569,84 H609 L634,86 H672 L700,83 H736 L762,85 H808 L836,87 H876 L902,83 H940 L960,85 V89 H0 Z" />
+      </Canvas>
+    </Viewbox>
+
+    <Canvas Grid.ColumnSpan="2" Width="39" Height="89" HorizontalAlignment="Left" Margin="57,0,0,0">
+      <Path Canvas.Top="66" Fill="#2B3041" Data="M7,0 L10,6 H9 L13,11 H11 L15,16 H9 V18 H6 V16 H0 L4,11 H2 L6,6 H4 Z" />
+      <Path Canvas.Left="14" Canvas.Top="72" Fill="#2B3041" Data="M6,0 L9,5 H8 L12,10 H8 V12 H5 V10 H0 L4,5 H3 Z" />
+    </Canvas>
+    <Canvas Grid.ColumnSpan="2" Width="27" Height="89" HorizontalAlignment="Center">
+      <Path Canvas.Top="74" Fill="#2B3041" Data="M6,0 L9,5 H8 L12,10 H8 V13 H5 V10 H0 L4,5 H3 Z" />
+    </Canvas>
+    <Canvas Grid.Column="1" Width="49" Height="89" HorizontalAlignment="Left" Margin="23,0,0,0">
+      <Path Canvas.Top="70" Fill="#2B3041" Data="M6,0 L9,5 H8 L12,11 H8 V16 H5 V11 H0 L4,5 H3 Z" />
+      <Path Canvas.Left="18" Canvas.Top="65" Fill="#2B3041" Data="M8,0 L11,6 H10 L14,12 H12 L16,17 H10 V20 H7 V17 H0 L4,12 H2 L6,6 H5 Z" />
+    </Canvas>
+
+    <Path Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,12,0,0" Fill="#D9B77C"
+          Data="M5,0 H9 V2 H6 V8 H8 V10 H13 V9 H15 V12 H13 V14 H6 V13 H3 V11 H1 V8 H0 V4 H2 V2 H5 Z" />
+  </Grid>
+</UserControl>
