@@ -131,18 +131,19 @@ public static class CookieStore
         lock (Gate) SaveUnsafe(accounts);
     }
 
-    private static void SaveUnsafe(List<SavedAccount> accounts)
+    private static bool SaveUnsafe(List<SavedAccount> accounts)
     {
         try
         {
             Directory.CreateDirectory(StorageDir);
             string json = JsonSerializer.Serialize(accounts, JsonOptions);
             StorageFile.WriteAtomic(AccountsFile, json);
+            return true;
         }
-        catch { }
+        catch { return false; }
     }
 
-    public static SavedAccount Upsert(string username, string uuid, string rawCookies, string accessToken, string sourceName, string? proxyUsed = null, string? refreshToken = null)
+    public static SavedAccount Upsert(string username, string uuid, string rawCookies, string accessToken, string sourceName, string? proxyUsed = null, string? refreshToken = null, bool preserveSource = false, bool requireSave = false)
     {
         lock (Gate)
         {
@@ -161,9 +162,10 @@ public static class CookieStore
             existing.AccessToken = accessToken;
             existing.LastRefreshed = DateTime.UtcNow;
             existing.Status = "Hoạt động";
-            if (!string.IsNullOrEmpty(sourceName)) existing.SourceName = sourceName;
+            if (!string.IsNullOrEmpty(sourceName) && (!preserveSource || string.IsNullOrEmpty(existing.SourceName)))
+                existing.SourceName = sourceName;
             if (!string.IsNullOrEmpty(proxyUsed)) existing.LastProxyUsed = proxyUsed;
-            SaveAll(list);
+            if (!SaveUnsafe(list) && requireSave) throw new IOException("Không lưu được tài khoản.");
             return existing;
         }
 
@@ -181,18 +183,34 @@ public static class CookieStore
         };
 
         list.Insert(0, newAcc);
-        SaveAll(list);
+        if (!SaveUnsafe(list) && requireSave) throw new IOException("Không lưu được tài khoản.");
         return newAcc;
         }
     }
 
-    public static void Delete(string id)
+    public static void Delete(string id) => TryDeleteMany(new[] { id }, out _);
+
+    internal static void SaveRefreshReplacement(string id, string previous, string replacement)
     {
         lock (Gate)
         {
-            var list = LoadAll();
-            list.RemoveAll(a => a.Id == id);
-            SaveAll(list);
+            var accounts = LoadUnsafe();
+            var account = accounts.FirstOrDefault(item => item.Id == id);
+            if (account == null || account.RefreshToken != previous)
+                throw new IOException("Phiên Microsoft đã thay đổi trong lúc làm mới.");
+            account.RefreshToken = replacement;
+            if (!SaveUnsafe(accounts)) throw new IOException("Không lưu được refresh token mới.");
+        }
+    }
+
+    internal static bool TryDeleteMany(IEnumerable<string> ids, out int removed)
+    {
+        var targets = new HashSet<string>(ids, StringComparer.Ordinal);
+        lock (Gate)
+        {
+            var list = LoadUnsafe();
+            removed = list.RemoveAll(account => targets.Contains(account.Id));
+            return removed == 0 || SaveUnsafe(list);
         }
     }
 

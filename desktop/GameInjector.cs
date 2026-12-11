@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
+using System.Net;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,9 +12,17 @@ using System.Threading.Tasks;
 namespace MinecraftSessionTool;
 
 /// <summary>A running Minecraft process the agent can be loaded into.</summary>
-internal sealed record GameProcess(string Pid, string Label, string? Version);
+internal sealed record GameProcess(string Pid, string Label, string? Version)
+{
+    public override string ToString() => $"{Label} · PID {Pid}";
+}
 
 internal sealed record InjectResult(bool Ok, string Log);
+internal sealed record ProxyGameClient(int ProcessId, DateTime StartedAtUtc, string Launcher, string Label)
+{
+    internal (int ProcessId, DateTime StartedAtUtc) Identity => (ProcessId, StartedAtUtc);
+    public override string ToString() => $"{Label} · {Launcher} · PID {ProcessId}";
+}
 
 /// <summary>
 /// Bridges the desktop app to the Java session agent: finds a usable JDK and the running game,
@@ -23,6 +32,8 @@ internal sealed record InjectResult(bool Ok, string Log);
 internal static class GameInjector
 {
     private static readonly string AgentJar = Path.Combine(AppContext.BaseDirectory, "mc-session-agent.jar");
+    private const string SessionAgentResource = "MinecraftAccountManager.mc-session-agent.jar";
+    private const string ProxyAgentResource = "MinecraftAccountManager.mc-proxy-agent.jar";
 
     /// <summary>Main classes Minecraft launches through, across vanilla, Fabric, Forge and Quilt.</summary>
     private static readonly string[] GameMarkers =
@@ -40,7 +51,106 @@ internal static class GameInjector
         "minecraft",
     };
 
-    internal static bool AgentAvailable => File.Exists(AgentJar);
+    internal static bool AgentAvailable => typeof(GameInjector).Assembly.GetManifestResourceInfo(SessionAgentResource) != null || File.Exists(AgentJar);
+    internal static bool ProxyAgentAvailable => typeof(GameInjector).Assembly.GetManifestResourceInfo(ProxyAgentResource) != null;
+
+    internal static async Task<IReadOnlyList<ProxyGameClient>> FindProxyClientsAsync(string jdkBin, CancellationToken token)
+    {
+        string jps = Path.Combine(jdkBin, JpsExe);
+        var listTask = RunAsync(jps, ["-l", "-m"], token);
+        var vmTask = RunAsync(jps, ["-v"], token);
+        await Task.WhenAll(listTask, vmTask);
+        var (exit, output, _) = listTask.Result;
+        if (exit != 0) throw new IOException("JDK không liệt kê được tiến trình Java.");
+        var vmArgs = ParseJps(vmTask.Result.StdOut);
+        var clients = new List<ProxyGameClient>();
+        foreach (var (pid, args) in ParseJps(output))
+        {
+            string? launcher = args.Split(' ', 2)[0] switch
+            {
+                "net.minecraft.client.main.Main" or "net.minecraft.client.main.MainKt" => "Java",
+                "org.prismlauncher.EntryPoint" => "Prism",
+                "net.fabricmc.loader.impl.launch.knot.KnotClient" => "Fabric",
+                _ => null
+            };
+            if (launcher == null || !int.TryParse(pid, out int id)) continue;
+            try
+            {
+                using var process = Process.GetProcessById(id);
+                string? instanceDirectory = InstanceDirectory(vmArgs.GetValueOrDefault(pid, ""));
+                string? version = GameVersion(args, instanceDirectory);
+                string? instance = instanceDirectory == null ? null : Path.GetFileName(instanceDirectory);
+                clients.Add(new ProxyGameClient(id, process.StartTime.ToUniversalTime(), launcher,
+                    ProxyClientLabel(ReadWindowTitle(process), version, instance)));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // The game closed or is not accessible to this desktop user.
+            }
+        }
+        return clients.OrderBy(client => client.ProcessId).ToArray();
+    }
+
+    internal static async Task<InjectResult> SetClientProxyAsync(string jdkBin, ProxyGameClient client, WebProxy? proxy,
+        CancellationToken token)
+    {
+        if (proxy != null && proxy.Address?.Scheme != "socks5")
+            return new(false, "Client Minecraft hiện chỉ hỗ trợ SOCKS5.");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(14));
+        var ct = timeout.Token;
+        var current = await FindProxyClientsAsync(jdkBin, ct);
+        if (!current.Any(running => running.Identity == client.Identity))
+            return new(false, "Client đã đóng hoặc đổi tiến trình. Hãy quét lại.");
+        using var agent = typeof(GameInjector).Assembly.GetManifestResourceStream(ProxyAgentResource)
+            ?? throw new IOException("Bản app này thiếu agent định tuyến.");
+        using var buffer = new MemoryStream();
+        await agent.CopyToAsync(buffer, ct);
+        byte[] data = buffer.ToArray();
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data));
+        string agentFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MinecraftAccountManager", "agent");
+        Directory.CreateDirectory(agentFolder);
+        string jar = Path.Combine(agentFolder, $"mc-proxy-agent-{hash}.jar");
+        var temporary = Directory.CreateTempSubdirectory("mam-game-proxy-");
+        string request = Path.Combine(temporary.FullName, "request");
+        string stagedJar = Path.Combine(agentFolder, $"proxy-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            if (!File.Exists(jar) || !System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(jar, ct))
+                .SequenceEqual(Convert.FromHexString(hash)))
+            {
+                await File.WriteAllBytesAsync(stagedJar, data, ct);
+                File.Move(stagedJar, jar, overwrite: true);
+            }
+            static string Encode(string value) => Convert.ToBase64String(Encoding.UTF8.GetBytes(value));
+            long expires = DateTimeOffset.UtcNow.AddSeconds(10).ToUnixTimeMilliseconds();
+            var fields = new List<string> { $"expires={expires}", proxy == null ? "action=clear" : "action=set" };
+            if (proxy?.Address is { } address)
+            {
+                var credential = proxy.Credentials as NetworkCredential;
+                fields.Add($"host={Encode(address.IdnHost.Trim('[', ']'))}");
+                fields.Add($"port={address.Port}");
+                fields.Add($"user={Encode(credential?.UserName ?? "")}");
+                fields.Add($"password={Encode(credential?.Password ?? "")}");
+            }
+            await File.WriteAllLinesAsync(request, fields, ct);
+            var (exit, stdout, _) = await RunAsync(Path.Combine(jdkBin, JavaExe),
+                ["-jar", jar, client.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), request], ct);
+            var result = request + ".result";
+            string report = File.Exists(result) ? await File.ReadAllTextAsync(result, ct) : stdout;
+            bool ok = exit == 0 && report.Split('\n').FirstOrDefault()?.Trim() == "ok=true";
+            string detail = StripOkLine(report);
+            return new(ok, detail.Length > 0 ? detail : "Client không trả kết quả. Kiểm tra JDK và quyền tải agent.");
+        }
+        finally
+        {
+            TryDelete(stagedJar);
+            TryDelete(request);
+            TryDelete(request + ".result");
+            try { temporary.Delete(); } catch (IOException) { }
+        }
+    }
 
     /// <summary>
     /// True when a Minecraft access token (a JWT) is still valid for at least <paramref name="margin"/>,
@@ -125,8 +235,9 @@ internal static class GameInjector
         }
     }
 
-    /// <summary>The game window title set after a swap ends with this; the part before it is the account.</summary>
+    /// <summary>The game window title set after a swap uses this after the account name.</summary>
     internal const string WindowTitleSuffix = " - Minecraft Account Manager by gelbau";
+    private const string WindowProxyLabel = " | Proxy: ";
 
     /// <summary>List running Minecraft processes by asking the JDK's own <c>jps</c>.</summary>
     internal static async Task<List<GameProcess>> FindGamesAsync(string jdkBin, CancellationToken token)
@@ -171,11 +282,11 @@ internal static class GameInjector
     /// </summary>
     private static GameProcess DescribeGame(string pid, string args, string vmArgs)
     {
-        string? version = GameVersion(args, vmArgs);
-        return new GameProcess(pid, GameLabel(AccountInWindow(pid), version), version);
+        string? version = GameVersion(args, InstanceDirectory(vmArgs));
+        return new GameProcess(pid, GameLabel(AccountFromWindowTitle(WindowTitle(pid)), version), version);
     }
 
-    private static string? GameVersion(string args, string vmArgs)
+    private static string? GameVersion(string args, string? instanceDirectory)
     {
         string? version = null;
         var words = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -184,12 +295,13 @@ internal static class GameInjector
 
         // Prism Launcher, PolyMC and MultiMC pass the version over stdin; read it from the instance,
         // whose natives folder is on the JVM's library path.
-        if (version == null)
-        {
-            var m = System.Text.RegularExpressions.Regex.Match(vmArgs, @"-Djava\.library\.path=(.+?)[/\\]natives(?=\s|$|[;:])");
-            if (m.Success) version = ReadInstanceVersion(m.Groups[1].Value);
-        }
-        return version;
+        return version ?? (instanceDirectory != null ? ReadInstanceVersion(instanceDirectory) : null);
+    }
+
+    private static string? InstanceDirectory(string vmArgs)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(vmArgs, @"-Djava\.library\.path=(.+?)[/\\]natives(?=\s|$|[;:])");
+        return match.Success ? match.Groups[1].Value : null;
     }
 
     internal static string GameLabel(string? account, string? version) =>
@@ -208,15 +320,33 @@ internal static class GameInjector
         return null;
     }
 
-    private static string? AccountInWindow(string pid)
+    private static string WindowTitle(string pid)
     {
         try
         {
             using var p = Process.GetProcessById(int.Parse(pid));
-            string title = p.MainWindowTitle ?? "";
-            return title.EndsWith(WindowTitleSuffix, StringComparison.Ordinal) ? title[..^WindowTitleSuffix.Length] : null;
+            return ReadWindowTitle(p);
         }
-        catch { return null; }
+        catch { return ""; }
+    }
+
+    private static string ReadWindowTitle(Process process) => OperatingSystem.IsWindows() ? process.MainWindowTitle.Trim() : "";
+
+    private static string? AccountFromWindowTitle(string title)
+    {
+        int proxyLabel = title.IndexOf(WindowTitleSuffix + WindowProxyLabel, StringComparison.Ordinal);
+        if (proxyLabel >= 0) return title[..proxyLabel];
+        return title.EndsWith(WindowTitleSuffix, StringComparison.Ordinal) ? title[..^WindowTitleSuffix.Length] : null;
+    }
+
+    internal static string ProxyClientLabel(string title, string? version, string? instance)
+    {
+        if (AccountFromWindowTitle(title) is { } account) return GameLabel(account, version);
+        int proxyLabel = title.LastIndexOf(WindowProxyLabel, StringComparison.Ordinal);
+        if (proxyLabel >= 0) title = title[..proxyLabel];
+        if (string.IsNullOrWhiteSpace(title) || title == GameLabel(null, version))
+            return string.IsNullOrWhiteSpace(instance) || instance == version ? GameLabel(null, version) : instance;
+        return title;
     }
 
     /// <summary>Load the agent into the chosen game and swap its session to the given account.</summary>
@@ -269,9 +399,17 @@ internal static class GameInjector
     /// </summary>
     private static async Task<string> StageAgentJarAsync(CancellationToken cancel)
     {
+        using var embedded = typeof(GameInjector).Assembly.GetManifestResourceStream(SessionAgentResource);
         try
         {
-            byte[] bytes = await File.ReadAllBytesAsync(AgentJar, cancel);
+            using var buffer = new MemoryStream();
+            byte[] bytes;
+            if (embedded == null) bytes = await File.ReadAllBytesAsync(AgentJar, cancel);
+            else
+            {
+                await embedded.CopyToAsync(buffer, cancel);
+                bytes = buffer.ToArray();
+            }
             string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..16].ToLowerInvariant();
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "MinecraftAccountManager", "agent");
@@ -288,8 +426,7 @@ internal static class GameInjector
                 if (!string.Equals(old, target, StringComparison.OrdinalIgnoreCase)) TryDelete(old);
             return target;
         }
-        catch (OperationCanceledException) { throw; }
-        catch
+        catch (Exception ex) when (embedded == null && ex is IOException or UnauthorizedAccessException)
         {
             return AgentJar; // fall back to the installed jar rather than fail the swap
         }
@@ -350,7 +487,13 @@ internal static class GameInjector
         process.Start();
         var stdout = process.StandardOutput.ReadToEndAsync(token);
         var stderr = process.StandardError.ReadToEndAsync(token);
-        await process.WaitForExitAsync(token);
+        try { await process.WaitForExitAsync(token); }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(); }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            throw;
+        }
         return (process.ExitCode, await stdout, await stderr);
     }
 }

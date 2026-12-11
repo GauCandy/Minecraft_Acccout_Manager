@@ -9,13 +9,8 @@ import java.util.concurrent.Executor;
  * Renames the game window and replaces its icon through the game's own LWJGL/GLFW, reached by
  * reflection so the agent needs no LWJGL at compile time. GLFW window calls must run on the
  * render thread, so every call is posted to the game client, which is an {@link Executor} for it.
- * The game rewrites its title when screens change, so a background thread re-applies ours.
  */
 final class WindowDecor {
-    private static volatile String title;
-    private static volatile Executor renderThread;
-    private static Thread keeper;
-
     static void apply(Object client, String newTitle, List<int[]> sizes, List<byte[]> pixels, StringBuilder log) {
         if (!(client instanceof Executor)) {
             log.append("Không đổi được tên/icon cửa sổ: không tìm thấy luồng vẽ của game.\n");
@@ -27,11 +22,8 @@ final class WindowDecor {
         try { glfw = Class.forName("org.lwjgl.glfw.GLFW", true, loader); }
         catch (Throwable t) { log.append("Không đổi được tên/icon cửa sổ: không thấy LWJGL.\n"); return; }
 
-        renderThread = executor;
         if (newTitle != null) {
-            title = newTitle;
-            executor.execute(() -> setTitle(glfw, newTitle));
-            startKeeper(glfw);
+            executor.execute(() -> WindowTitle.setAccount(executor, glfw, newTitle));
             log.append("Đã đổi tên cửa sổ.\n");
         }
         if (!sizes.isEmpty()) {
@@ -40,36 +32,8 @@ final class WindowDecor {
         }
     }
 
-    private static synchronized void startKeeper(Class<?> glfw) {
-        if (keeper != null && keeper.isAlive()) return;
-        keeper = new Thread(() -> {
-            while (true) {
-                try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
-                String t = title;
-                Executor ex = renderThread;
-                if (t == null || ex == null) continue;
-                try { ex.execute(() -> setTitle(glfw, t)); } catch (Throwable ignored) { }
-            }
-        }, "mam-window-title");
-        keeper.setDaemon(true);
-        keeper.start();
-    }
-
     private static long window(Class<?> glfw) throws Exception {
         return (long) glfw.getMethod("glfwGetCurrentContext").invoke(null);
-    }
-
-    private static void setTitle(Class<?> glfw, String t) {
-        try {
-            long win = window(glfw);
-            if (win == 0) return;
-            // Skip when unchanged (GLFW 3.4+ can read the title back) to avoid needless repaints.
-            try {
-                Object current = glfw.getMethod("glfwGetWindowTitle", long.class).invoke(null, win);
-                if (t.equals(current)) return;
-            } catch (NoSuchMethodException ignored) { }
-            glfw.getMethod("glfwSetWindowTitle", long.class, CharSequence.class).invoke(null, win, t);
-        } catch (Throwable ignored) { }
     }
 
     private static void setIcon(Class<?> glfw, ClassLoader loader, List<int[]> sizes, List<byte[]> pixels) {

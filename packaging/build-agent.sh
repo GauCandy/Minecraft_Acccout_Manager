@@ -16,3 +16,4 @@ rm -rf out
 "$jar_bin" --create --file mc-session-agent.jar --manifest MANIFEST.MF -C out .
 rm -rf out
 echo "Đã build agent: $agent_dir/mc-session-agent.jar"
+python3 "$agent_dir/../packaging/build-proxy-agent.py" "$(dirname "$(command -v "$javac_bin")")"

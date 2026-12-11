@@ -45,6 +45,7 @@ internal static class MicrosoftAuthService
     private const string XstsUrl = "https://xsts.auth.xboxlive.com/xsts/authorize";
     private const string McRelyingParty = "rp://api.minecraftservices.com/";
     private const string LauncherUserAgent = "MinecraftLauncher/2.2.10675";
+    private static readonly HttpClient MinecraftProfileClient = CreateClient(null);
 
     private static HttpClient CreateClient(string? proxyAddress)
     {
@@ -146,8 +147,8 @@ internal static class MicrosoftAuthService
 
     // ---------------------------------------------------------------- Refresh
 
-    internal static async Task<(string AccessToken, string RefreshToken)> RefreshMicrosoftTokenAsync(
-        string refreshToken, string? proxyAddress, CancellationToken ct)
+    private static async Task<(string AccessToken, string RefreshToken)> RefreshMicrosoftTokenAsync(
+        string refreshToken, string? proxyAddress, CancellationToken ct, Action<string> saveReplacement)
     {
         using var client = CreateClient(proxyAddress);
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -158,7 +159,8 @@ internal static class MicrosoftAuthService
             ["refresh_token"] = refreshToken
         });
         using var res = await client.PostAsync(TokenUrl, form, ct);
-        string text = await res.Content.ReadAsStringAsync(ct);
+        // PostAsync already buffered the response. Save a received replacement before honoring cancellation.
+        string text = await res.Content.ReadAsStringAsync(CancellationToken.None);
         if (!res.IsSuccessStatusCode)
         {
             string? code = null;
@@ -167,16 +169,29 @@ internal static class MicrosoftAuthService
             throw new HttpRequestException("Làm mới phiên Microsoft thất bại.", null, res.StatusCode);
         }
 
+        return ReadMicrosoftRefreshResponse(text, refreshToken, saveReplacement);
+    }
+
+    internal static (string AccessToken, string RefreshToken) ReadMicrosoftRefreshResponse(
+        string text, string refreshToken, Action<string> saveReplacement)
+    {
         using var doc = JsonDocument.Parse(text);
-        return (doc.RootElement.GetProperty("access_token").GetString()!,
-                doc.RootElement.GetProperty("refresh_token").GetString()!);
+        var root = doc.RootElement;
+        var replacement = root.TryGetProperty("refresh_token", out var refresh) ? refresh.GetString() : null;
+        string current = string.IsNullOrWhiteSpace(replacement) ? refreshToken : replacement;
+        if (!string.Equals(current, refreshToken, StringComparison.Ordinal)) saveReplacement(current);
+        if (root.TryGetProperty("access_token", out var access) && access.GetString() is { Length: > 0 } token)
+            return (token, current);
+        throw new JsonException("Phản hồi Microsoft thiếu access token.");
     }
 
     internal static async Task<MicrosoftLoginResult> RefreshSessionAsync(
-        string refreshToken, IProgress<string> progress, CancellationToken ct, string? proxyAddress = null)
+        string refreshToken, IProgress<string> progress, CancellationToken ct, string? proxyAddress,
+        Action<string> saveReplacement)
     {
         progress.Report("Kết nối Microsoft OAuth");
-        var (access, newRefresh) = await RefreshMicrosoftTokenAsync(refreshToken, proxyAddress, ct);
+        var (access, newRefresh) = await RefreshMicrosoftTokenAsync(refreshToken, proxyAddress, ct, saveReplacement);
+        ct.ThrowIfCancellationRequested();
         return await ExchangeAsync(access, newRefresh, progress, ct, proxyAddress);
     }
 
@@ -347,14 +362,22 @@ internal static class MicrosoftAuthService
         return doc.RootElement.GetProperty("access_token").GetString()!;
     }
 
+    internal static async Task<SessionResult> ValidateMinecraftSessionAsync(string token, CancellationToken ct)
+    {
+        var (name, uuid) = await GetProfileAsync(MinecraftProfileClient, token, ct);
+        if (string.IsNullOrWhiteSpace(name) || !Guid.TryParse(uuid, out var id))
+            throw new JsonException("Hồ sơ Minecraft thiếu tên hoặc UUID hợp lệ.");
+        return new SessionResult(name, id.ToString("N"), token);
+    }
+
     private static async Task<(string Name, string Uuid)> GetProfileAsync(HttpClient client, string mcToken, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.minecraftservices.com/minecraft/profile");
         request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {mcToken}");
         request.Headers.TryAddWithoutValidation("User-Agent", LauncherUserAgent);
         using var res = await client.SendAsync(request, ct);
-        if (!res.IsSuccessStatusCode)
-            throw new Exception("Tài khoản Microsoft này chưa sở hữu bản quyền Minecraft Java.");
+        if (res.StatusCode == System.Net.HttpStatusCode.NotFound) throw new MinecraftProfileMissingException();
+        res.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
         return (doc.RootElement.GetProperty("name").GetString()!, doc.RootElement.GetProperty("id").GetString()!);
     }

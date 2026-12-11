@@ -18,6 +18,9 @@ internal sealed record SessionResult(string Username, string Uuid, string Access
     public string LaunchArguments => $"--username {Username} --uuid {Uuid} --accessToken {AccessToken} --userType mojang";
 }
 
+internal sealed class MinecraftProfileMissingException()
+    : HttpRequestException("Không tìm thấy hồ sơ Minecraft Java.", null, HttpStatusCode.NotFound);
+
 internal static class SessionService
 {
     internal static async Task<SessionResult> CreateAsync(string cookieFile,
@@ -29,7 +32,8 @@ internal static class SessionService
     }
 
     internal static async Task<SessionResult> CreateFromTextAsync(string cookieText,
-        IProgress<string> progress, CancellationToken cancellationToken, string? proxyAddress = null)
+        IProgress<string> progress, CancellationToken cancellationToken, string? proxyAddress = null,
+        bool retryOnRateLimit = true)
     {
         var jar = ParseCookiesFromText(cookieText);
         if (jar.Count == 0)
@@ -40,7 +44,7 @@ internal static class SessionService
             progress.Report($"Định tuyến qua Proxy: {ProxyStore.GetDisplayAddress(proxyAddress)}");
         }
 
-        int[] retryDelaysSeconds = [10, 20, 35];
+        int[] retryDelaysSeconds = retryOnRateLimit ? [10, 20, 35] : [];
         for (int attempt = 0; ; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -322,10 +326,8 @@ internal static class SessionService
         using var res = await client.GetAsync("https://api.minecraftservices.com/minecraft/profile", cancellationToken);
         if (res.StatusCode == HttpStatusCode.TooManyRequests)
             throw new HttpRequestException("Rate limit (HTTP 429)", null, res.StatusCode);
-        if (!res.IsSuccessStatusCode)
-        {
-            throw new Exception("Tài khoản Microsoft này chưa sở hữu bản quyền Minecraft Java.");
-        }
+        if (res.StatusCode == HttpStatusCode.NotFound) throw new MinecraftProfileMissingException();
+        res.EnsureSuccessStatusCode();
 
         using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cancellationToken));
         string ign = doc.RootElement.GetProperty("name").GetString()!;

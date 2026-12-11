@@ -12,14 +12,6 @@ public partial class MainWindow
     private int pageIndex;
     private bool galleryReady;
     private bool updatingMenus;
-    private bool compactFiltersOpen;
-
-    private void ToggleGalleryFilters_Click(object sender, RoutedEventArgs e)
-    {
-        compactFiltersOpen = !compactFiltersOpen;
-        GalleryFilterChoices.IsVisible = compactFiltersOpen;
-    }
-
     private void ReloadAccountsList(string? selectId = null)
     {
         bool newAccount = selectId != null && accounts.All(a => a.Id != selectId);
@@ -27,8 +19,6 @@ public partial class MainWindow
         foreach (var account in accounts) account.Tags ??= [];
 
         UpdateAccountGallery(newAccount ? selectId : null);
-        if (AccountDetailPane.IsVisible)
-            SelectAccount(accounts.FirstOrDefault(a => a.Id == currentAccount?.Id));
     }
 
     private void UpdateAccountGallery(string? revealId = null)
@@ -57,11 +47,10 @@ public partial class MainWindow
 
     private void RefreshGallery(string? revealId = null)
     {
-        string term = SearchBox.Text?.Trim() ?? "";
+        string term = accountSearch.Trim();
         string? status = FilterValue(StatusFilterBox);
         string? tag = FilterValue(TagFilterBox);
-        int filterCount = (status == null ? 0 : 1) + (tag == null ? 0 : 1);
-        GalleryFilterToggle.Content = filterCount == 0 ? "Bộ lọc" : $"Bộ lọc ({filterCount})";
+        UpdateFilterCaption();
         var matches = accounts.Where(a =>
             (status == null || string.Equals(status, a.Status, StringComparison.OrdinalIgnoreCase)) &&
             (tag == null || a.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)) &&
@@ -111,7 +100,7 @@ public partial class MainWindow
             string skinId = string.IsNullOrWhiteSpace(account.Uuid) ? account.Username : account.Uuid;
             var avatar = string.IsNullOrWhiteSpace(skinId) ? Task.FromResult<Bitmap?>(null) : LoadAvatarAsync(skinId, 64);
             var tile = new AccountTile(account, selectedIds.Contains(account.Id), expiry, color, avatar,
-                () => OpenAccountDetail(account), value => ToggleAccount(account.Id, value),
+                () => ToggleAccount(account.Id, !selectedIds.Contains(account.Id)),
                 () => ChooseGameFromGallery(account), () => _ = CopyTokenOfAsync(account));
             tile.Tag = account.Id;
             tile.SetActionsAvailable(!busy || importingFiles);
@@ -121,7 +110,8 @@ public partial class MainWindow
         int end = start + AccountsListContainer.Children.Count;
         int total = filteredAccounts.Count;
         UpdateGalleryColumns(AccountsListContainer.Bounds.Width);
-        AccountsToolbar.IsVisible = total > 0;
+        AccountsToolbar.IsVisible = accounts.Count > 0;
+        SelectAllCheck.IsVisible = total > 0;
         GalleryFooter.IsVisible = total > AccountsPerPage;
         ClearAllAccountsButton.IsVisible = total > 0 && total == accounts.Count;
         EmptyAccountsPlaceholder.IsVisible = total == 0;
@@ -135,38 +125,19 @@ public partial class MainWindow
         UpdateSelectionUI();
     }
 
-    private void UpdateGalleryColumns(double width)
+    private static int GalleryColumnCount(double width, int itemCount)
     {
         int columns = Math.Max(1, (int)(width / 292));
-        if (filteredAccounts.Count <= 2) columns = Math.Min(columns, 2);
-        AccountsListContainer.Columns = columns;
+        return itemCount <= 2 ? Math.Min(columns, 2) : columns;
     }
 
-    private void OpenAccountDetail(SavedAccount account)
-    {
-        SelectAccount(account);
-        AccountDetailPane.Offset = default;
-        BackToGalleryButton.Focus();
-    }
+    private void UpdateGalleryColumns(double width) =>
+        AccountsListContainer.Columns = GalleryColumnCount(width, filteredAccounts.Count);
 
-    private void ChooseGameFromGallery(SavedAccount account)
-    {
-        if ((busy && !importingFiles) || GameOverlay.IsVisible) return;
-        SelectAccount(account);
-        returnToGalleryAfterGame = true;
-        ConnectGame_Click(this, new RoutedEventArgs());
-    }
+    private void ChooseGameFromGallery(SavedAccount account) => _ = OpenGameForAccountAsync(account);
 
     private AccountTile? FindTile(string? id) =>
         AccountsListContainer.Children.OfType<AccountTile>().FirstOrDefault(tile => Equals(tile.Tag, id));
-
-    private void BackToGallery_Click(object sender, RoutedEventArgs e)
-    {
-        string? id = currentAccount?.Id;
-        SelectAccount(null);
-        var tile = FindTile(id);
-        if (tile != null) tile.FocusOpenButton(); else SearchBox.Focus();
-    }
 
     private void ToggleAccount(string id, bool selected)
     {
@@ -183,6 +154,7 @@ public partial class MainWindow
         SelectAllCheck.IsChecked = count == 0 ? false : count == filteredAccounts.Count ? true : null;
         BulkSelectedText.Text = $"Đã chọn {count} tài khoản";
         BulkActionsPanel.IsVisible = count > 0;
+        UpdateExportButtons();
     }
 
     private void ClearSelection_Click(object sender, RoutedEventArgs e)
@@ -206,7 +178,6 @@ public partial class MainWindow
         GalleryScroll.Offset = default;
     }
 
-    private void Search_TextChanged(object sender, TextChangedEventArgs e) => FiltersChanged();
     private void GalleryFilter_Changed(object sender, SelectionChangedEventArgs e) => FiltersChanged();
 
     private void PageBox_Changed(object sender, SelectionChangedEventArgs e)
@@ -224,6 +195,7 @@ public partial class MainWindow
     {
         if (accounts.Count == 0) { AddAccount_Click(sender, e); return; }
         updatingMenus = true;
+        accountSearch = "";
         SearchBox.Clear();
         StatusFilterBox.SelectedIndex = TagFilterBox.SelectedIndex = 0;
         updatingMenus = false;

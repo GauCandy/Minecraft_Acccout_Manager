@@ -14,7 +14,7 @@ Nếu bản phát hành thiếu file hoặc thông tin kiểm tra phù hợp, ap
 
 Từ bản 1.0.5 có bộ cài Windows `.msi` và Linux Mint `.deb`. Chạy `packaging/build.ps1` để tạo hai gói. Khi phát hành vẫn đính kèm EXE độc lập với nhãn `auto-update-win-x64`: các bản Windows hiện có tiếp tục dùng EXE này để cập nhật, kể cả khi ứng dụng được cài bằng MSI. Không gắn nhãn này cho bộ cài. Gắn EXE tương thích tên `MinecraftAccountManager.exe` nếu còn hỗ trợ updater v1.0.2.
 
-Linux chọn duy nhất gói có tên kết thúc `_amd64.deb`, kiểm tra dung lượng và SHA256 từ GitHub rồi mở trình cài đặt Linux Mint để người dùng duyệt cài đặt. Không tải gói Windows trên Linux. Sau khi cài, đóng và mở lại app. Linux chưa hỗ trợ thay gói và tự khởi động lại hoàn toàn như Windows.
+Linux chọn gói theo hệ điều hành rồi kiểm tra dung lượng và SHA256 từ GitHub. Debian, Ubuntu và Mint x64 mở gói `_amd64.deb` bằng trình cài đặt hệ thống. Arch x86_64 tải gói `-x86_64.pkg.tar.zst` và hiện lệnh `sudo pacman -U` để người dùng cài. Sau khi cài, đóng và mở lại app. Hãy đính kèm cả hai gói Linux khi phát hành.
 
 1. Sửa **Version** trong `desktop/MinecraftAccountManager.Desktop.csproj`, ví dụ `1.0.2`. Phiên bản giao diện và kiểm tra cập nhật tự lấy từ thông tin này.
 2. Đóng gói:

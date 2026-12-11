@@ -116,6 +116,14 @@ internal sealed class DesktopApp : Application
                 AppContext.SetData("MinecraftAccountManager.PreviewDirectory", profile);
                 CookieStore.SaveAll([new SavedAccount { Username = "SamplePlayer", Tags = ["Bạn bè"], Status = "Hoạt động" },
                     new SavedAccount { Username = "DemoPlayer", Tags = ["Dự phòng"], Status = "Hết hạn" }]);
+                ProxyStore.SaveAll(Enumerable.Range(1, 40).Select(i => new SavedProxy
+                {
+                    Address = $"socks5://192.0.2.{i}:1080",
+                    Status = i % 4 == 0 ? "Lỗi kết nối" : i % 4 == 1 ? "Chưa kiểm tra" : "Hoạt động",
+                    FailureKind = i % 4 == 0 ? ProxyCheckFailure.Connection : ProxyCheckFailure.None,
+                    LastChecked = i % 4 == 1 ? null : DateTime.UtcNow,
+                    LatencyMs = i % 4 is 2 or 3 ? 35 + i * 4 : -1
+                }).ToList());
             }
             var window = new MainWindow(file, checkForUpdates: smoke == null);
             if (args.Contains("--updated")) window.StartupUpdateMessage = "Đã cập nhật thành công. Chào mừng bạn quay lại ♡";

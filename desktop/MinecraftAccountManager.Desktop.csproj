@@ -34,5 +34,9 @@
     <Content Include="../src/Assets/NotoEmoji-OFL.txt" Link="NotoEmoji-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- Built by packaging/build-agent.(ps1|sh); a bare dev build without it still runs, with the in-game feature disabled. -->
     <Content Include="../agent/mc-session-agent.jar" Link="mc-session-agent.jar" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../agent/mc-session-agent.jar')" />
+    <EmbeddedResource Include="../agent/mc-session-agent.jar" LogicalName="MinecraftAccountManager.mc-session-agent.jar"
+                      Condition="Exists('../agent/mc-session-agent.jar')" />
+    <EmbeddedResource Include="../agent/mc-proxy-agent.jar" LogicalName="MinecraftAccountManager.mc-proxy-agent.jar"
+                      Condition="Exists('../agent/mc-proxy-agent.jar')" />
   </ItemGroup>
 </Project>

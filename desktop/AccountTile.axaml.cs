@@ -21,7 +21,7 @@ public partial class AccountTile : UserControl
     private IDisposable? resetCopyLabel;
 
     internal AccountTile(SavedAccount account, bool chosen, string expiry, string expiryColor,
-        Task<Bitmap?> avatar, Action open, Action<bool> select, Action chooseGame, Action copy) : this()
+        Task<Bitmap?> avatar, Action toggleSelection, Action chooseGame, Action copy) : this()
     {
         Account = account;
         string name = string.IsNullOrWhiteSpace(account.Username) ? "(Chưa có tên)" : account.Username;
@@ -59,12 +59,9 @@ public partial class AccountTile : UserControl
             _ => $"# {account.Tags[0]}  +{account.Tags.Count - 1}"
         };
         if (account.Tags.Count > 0) ToolTip.SetTip(TagsLabel, string.Join(", ", account.Tags));
-        AutomationProperties.SetName(OpenButton, $"Xem {name}");
-        AutomationProperties.SetName(SelectBox, $"Chọn {name}");
-        AutomationProperties.SetName(GameButton, $"Đổi sang {name} trong game đang mở");
-        AutomationProperties.SetName(CopyButton, $"Sao chép mã NFA của {name}");
-        OpenButton.Click += (_, _) => open();
-        SelectBox.Click += (_, _) => select(SelectBox.IsChecked == true);
+        AutomationProperties.SetName(GameButton, $"Connect Client · {name}");
+        AutomationProperties.SetName(CopyButton, $"Copy Session · {name}");
+        OpenButton.Click += (_, _) => toggleSelection();
         hasSession = !string.IsNullOrEmpty(account.AccessToken) || account.CanRefresh;
         GameButton.Click += (_, _) => chooseGame();
         CopyButton.Click += (_, _) => copy();
@@ -76,7 +73,6 @@ public partial class AccountTile : UserControl
         if (await avatar is { } bitmap) Skin.Source = bitmap;
     }
 
-    internal void FocusOpenButton() => OpenButton.Focus();
     internal void FocusGameButton() => GameButton.Focus();
 
     internal void SetActionsAvailable(bool available)
@@ -86,12 +82,12 @@ public partial class AccountTile : UserControl
     {
         resetCopyLabel?.Dispose();
         CopyLabel.Text = label;
-        resetCopyLabel = DispatcherTimer.RunOnce(() => CopyLabel.Text = "Sao chép NFA", TimeSpan.FromSeconds(2));
+        resetCopyLabel = DispatcherTimer.RunOnce(() => CopyLabel.Text = "Copy Session", TimeSpan.FromSeconds(2));
     }
 
     internal void SetSelected(bool selected)
     {
-        SelectBox.IsChecked = selected;
         OpenButton.Classes.Set("chosen", selected);
+        AutomationProperties.SetName(OpenButton, $"{(selected ? "Bỏ chọn" : "Chọn")} {PlayerName.Text}");
     }
 }

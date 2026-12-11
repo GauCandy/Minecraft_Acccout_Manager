@@ -14,6 +14,8 @@ Bạn giữ tài khoản, chỉ gửi đi **mã NFA** (Minecraft Access Token): 
 
 ## Cách dùng
 
+**Proxy trong game:** bấm **Gắn vào game** trên thẻ SOCKS5, chọn client rồi bấm **Gắn proxy** khi game đang ở menu chính hoặc danh sách máy chủ. Có thể vào **Proxy trong game → Kết nối trực tiếp** để gỡ proxy. Tính năng này hỗ trợ Minecraft Java 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2 và 26.3 bản gốc hoặc Fabric, kể cả qua Prism Launcher. Cần JDK có `java` và `jps`. Chỉ kết nối TCP mới dùng SOCKS5, còn phiên đăng nhập và phân giải tên máy chủ vẫn do game xử lý.
+
 1. Windows: chạy bộ cài `.msi`. Linux Mint 21/22 x64: mở bộ cài `_amd64.deb`. Arch Linux x86_64: dùng `sudo pacman -U ./minecraft-account-manager-1.1.0-1-x86_64.pkg.tar.zst`. Sau khi cài, mở **Minecraft Account Manager** từ menu ứng dụng.
 2. Bấm **🔑 Đăng nhập Microsoft** và nhập mã trên trang Microsoft.
 3. Bấm **📋 Sao chép Token** rồi gửi cho người mượn. Hết hạn thì bấm **⚡ Làm mới Token**.
@@ -25,6 +27,8 @@ Bạn giữ tài khoản, chỉ gửi đi **mã NFA** (Minecraft Access Token): 
 Trước khi đăng nhập, nhập cookie hoặc chia sẻ token, vui lòng đọc [Điều khoản sử dụng và miễn trừ trách nhiệm](DIEU-KHOAN-SU-DUNG.md). Chỉ sử dụng tài khoản được chủ sở hữu cho phép và phù hợp với quy định của dịch vụ liên quan. Cookie và token là thông tin xác thực nhạy cảm; việc chia sẻ có thể dẫn đến mất quyền truy cập hoặc lộ dữ liệu. Phần mềm được cung cấp theo hiện trạng, với giới hạn trách nhiệm trong phạm vi pháp luật cho phép.
 
 ## Build
+
+Đóng gói agent cần JDK 17+ và Python 3. Script `packaging/build-agent.ps1` hoặc `packaging/build-agent.sh` tạo cả hai agent. Lần build đầu tải các thư viện đã khóa phiên bản và SHA256 cho agent SOCKS5.
 
 Windows và Linux Mint dùng chung giao diện FluentAvaloniaUI và cùng dự án trong `desktop/`. Mã WPF trong `src/` thuộc bản Windows cũ.
 

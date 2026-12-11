@@ -4,19 +4,37 @@ using System.Text.Json;
 
 namespace MinecraftSessionTool;
 
-internal sealed record LinuxRelease(string Tag, string Notes, string Url, long Size, string Sha256);
+internal enum LinuxPackageFormat { Debian, Arch }
+
+internal sealed record LinuxRelease(string Tag, string Notes, string Url, long Size, string Sha256,
+    LinuxPackageFormat Format = LinuxPackageFormat.Debian);
 
 internal static class LinuxPackageUpdater
 {
-    internal static LinuxRelease? Parse(string json, Version current)
+    internal static LinuxPackageFormat? DetectFormat()
+    {
+        if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.X64)
+            return null;
+        if (!File.Exists("/etc/os-release")) return null;
+        var distroIds = File.ReadLines("/etc/os-release")
+            .Where(line => line.StartsWith("ID=", StringComparison.Ordinal) || line.StartsWith("ID_LIKE=", StringComparison.Ordinal))
+            .SelectMany(line => line[(line.IndexOf('=') + 1)..].Trim().Trim('"', '\'').Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (distroIds.Contains("arch")) return LinuxPackageFormat.Arch;
+        if (distroIds.Overlaps(["debian", "ubuntu", "linuxmint"])) return LinuxPackageFormat.Debian;
+        return null;
+    }
+
+    internal static LinuxRelease? Parse(string json, Version current, LinuxPackageFormat format = LinuxPackageFormat.Debian)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean()) return null;
         var tag = root.GetProperty("tag_name").GetString() ?? "";
         if (!Version.TryParse(tag.TrimStart('v', 'V'), out var version) || version <= current) return null;
+        string suffix = format == LinuxPackageFormat.Arch ? "-x86_64.pkg.tar.zst" : "_amd64.deb";
         var packages = root.GetProperty("assets").EnumerateArray().Where(a =>
-            (a.GetProperty("name").GetString() ?? "").EndsWith("_amd64.deb", StringComparison.OrdinalIgnoreCase)).ToArray();
+            (a.GetProperty("name").GetString() ?? "").EndsWith(suffix, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (packages.Length != 1) return null;
         var asset = packages[0];
         string url = asset.GetProperty("browser_download_url").GetString() ?? "";
@@ -27,7 +45,7 @@ internal static class LinuxPackageUpdater
             || !digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) || digest.Length != 71
             || !digest[7..].All(Uri.IsHexDigit) || size is <= 0 or > 1073741824) return null;
         var notes = root.GetProperty("body").GetString() ?? "";
-        return new(tag, notes[..Math.Min(notes.Length, 8000)], url, size, digest[7..]);
+        return new(tag, notes[..Math.Min(notes.Length, 8000)], url, size, digest[7..], format);
     }
 
     internal static async Task<string> DownloadAsync(LinuxRelease release, HttpClient client,
@@ -35,7 +53,8 @@ internal static class LinuxPackageUpdater
     {
         string directory = Path.Combine(Path.GetTempPath(), "minecraft-account-manager-updates", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        string file = Path.Combine(directory, "minecraft-account-manager_amd64.deb");
+        bool arch = release.Format == LinuxPackageFormat.Arch;
+        string file = Path.Combine(directory, arch ? "minecraft-account-manager-x86_64.pkg.tar.zst" : "minecraft-account-manager_amd64.deb");
         try
         {
             using var response = await client.GetAsync(release.Url, HttpCompletionOption.ResponseHeadersRead, token);
@@ -63,9 +82,10 @@ internal static class LinuxPackageUpdater
             var hash = Convert.ToHexString(await SHA256.HashDataAsync(downloaded, token));
             if (!hash.Equals(release.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Package checksum mismatch.");
             downloaded.Position = 0;
-            byte[] magic = new byte[8];
+            byte[] expectedMagic = arch ? [0x28, 0xb5, 0x2f, 0xfd] : "!<arch>\n"u8.ToArray();
+            byte[] magic = new byte[expectedMagic.Length];
             await downloaded.ReadExactlyAsync(magic, token);
-            if (System.Text.Encoding.ASCII.GetString(magic) != "!<arch>\n") throw new InvalidDataException("Invalid Debian package.");
+            if (!magic.SequenceEqual(expectedMagic)) throw new InvalidDataException("Invalid Linux package format.");
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
             return file;
         }

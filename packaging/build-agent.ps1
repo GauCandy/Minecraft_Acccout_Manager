@@ -27,3 +27,5 @@ try {
     Remove-Item -Recurse -Force out
     Write-Host "Built agent: $agentDir\mc-session-agent.jar"
 } finally { Pop-Location }
+python (Join-Path $PSScriptRoot 'build-proxy-agent.py') $bin
+if ($LASTEXITCODE -ne 0) { throw 'Proxy agent build failed' }

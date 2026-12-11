@@ -9,6 +9,7 @@
     </Style>
     <Style Selector="Button.tile.chosen">
       <Setter Property="Background" Value="{DynamicResource MoonSelected}" /><Setter Property="BorderBrush" Value="{DynamicResource MoonAccent}" />
+      <Setter Property="BorderThickness" Value="2" />
     </Style>
     <Style Selector="Button.tile:pointerover /template/ Border#BtnBorder">
       <Setter Property="Background" Value="{DynamicResource MoonHover}" />
@@ -29,9 +30,9 @@
     </Style>
   </UserControl.Styles>
   <Grid>
-    <Button x:Name="OpenButton" Classes="tile" ToolTip.Tip="Xem chi tiết tài khoản">
+    <Button x:Name="OpenButton" Classes="tile" ToolTip.Tip="Chọn hoặc bỏ chọn tài khoản">
       <Grid Margin="12,10,12,64" RowDefinitions="Auto,*,Auto">
-        <Grid ColumnDefinitions="Auto,*" Margin="0,0,34,0">
+        <Grid ColumnDefinitions="Auto,*">
           <Border x:Name="AvatarWell" Width="42" Height="42" CornerRadius="9" ClipToBounds="True">
             <Grid>
               <TextBlock x:Name="Initial" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center" />
@@ -56,14 +57,13 @@
         </Grid>
       </Grid>
     </Button>
-    <CheckBox x:Name="SelectBox" MinWidth="44" MinHeight="44" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,3,0" />
     <Border Margin="2" VerticalAlignment="Bottom" Background="{DynamicResource MoonInset}" CornerRadius="0,0,10,10" Padding="9,6">
       <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
         <Button x:Name="GameButton" Classes="tile-action" Background="{DynamicResource MoonSelected}" Foreground="{DynamicResource MoonText}" Height="44" Padding="3,0" FontSize="12" ToolTip.Tip="Chọn cửa sổ Minecraft đang mở">
-          <StackPanel Orientation="Horizontal" Spacing="7"><Path Data="M2,3 L13,9 L2,15 Z" Stroke="{DynamicResource MoonAccent}" StrokeThickness="1.6" StrokeJoin="Round" VerticalAlignment="Center" /><TextBlock Text="Đổi trong game" VerticalAlignment="Center" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="7"><Path Data="M2,3 L13,9 L2,15 Z" Stroke="{DynamicResource MoonAccent}" StrokeThickness="1.6" StrokeJoin="Round" VerticalAlignment="Center" /><TextBlock Text="Connect Client" VerticalAlignment="Center" /></StackPanel>
         </Button>
-        <Button x:Name="CopyButton" Classes="tile-action" Grid.Column="1" Height="44" Padding="3,0" FontSize="12" BorderBrush="{DynamicResource MoonBorder}" Background="{DynamicResource MoonSurface}" Foreground="{DynamicResource MoonText}" ToolTip.Tip="Sao chép mã NFA của tài khoản này">
-          <StackPanel Orientation="Horizontal" Spacing="7"><Path Data="M5,5 H14 V16 H5 Z M2,12 V2 H10" Stroke="{DynamicResource MoonMuted}" StrokeThickness="1.5" StrokeJoin="Round" VerticalAlignment="Center" /><TextBlock x:Name="CopyLabel" Text="Sao chép NFA" VerticalAlignment="Center" /></StackPanel>
+        <Button x:Name="CopyButton" Classes="tile-action" Grid.Column="1" Height="44" Padding="3,0" FontSize="12" BorderBrush="{DynamicResource MoonBorder}" Background="{DynamicResource MoonSurface}" Foreground="{DynamicResource MoonText}" ToolTip.Tip="Sao chép phiên đăng nhập của tài khoản này">
+          <StackPanel Orientation="Horizontal" Spacing="7"><Path Data="M5,5 H14 V16 H5 Z M2,12 V2 H10" Stroke="{DynamicResource MoonMuted}" StrokeThickness="1.5" StrokeJoin="Round" VerticalAlignment="Center" /><TextBlock x:Name="CopyLabel" Text="Copy Session" VerticalAlignment="Center" /></StackPanel>
         </Button>
       </Grid>
     </Border>

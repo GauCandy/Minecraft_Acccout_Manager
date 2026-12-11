@@ -19,7 +19,7 @@ internal enum ActivityEvent
     ProxyCheckPassed, ProxyCheckFailed, ProxyCheckCanceled, ProxyAdded,
     ProxyRemoved, ProxiesCleared, UpdateAvailable, UpdateDownloadStarted,
     UpdateDownloadFinished, UpdateFailed, UpdateCanceled, UpdatePreviewEnabled,
-    UpdatePreviewDisabled, LogsCleared, LogExported, ProxyResultNotSaved, ImportBatchFinished
+    UpdatePreviewDisabled, LogsCleared, LogExported, ProxyResultNotSaved, ImportBatchFinished, ProfileReading, SessionSaving, NfaExported, NfaImported, RefreshTokenImported
 }
 
 internal enum ActivityLevel { Info, Success, Warning, Error }
@@ -57,6 +57,7 @@ internal sealed record ActivityEntry(
     int? ItemCount)
 {
     internal ImportBatchCounts? ImportBatch { get; init; }
+    internal ActivityEvent? Step { get; init; }
 
     public string Message
     {
@@ -75,7 +76,8 @@ internal sealed record ActivityEntry(
         get
         {
             var parts = new List<string> { $"Mã: {Event}" };
-            if (Failure != ActivityFailure.None) parts.Add($"Lỗi: {Failure}");
+            if (Failure != ActivityFailure.None) parts.Add($"Lỗi: {SessionActivityLog.FailureLabel(Failure)} ({Failure})");
+            if (Step is { } step) parts.Add($"Bước: {SessionActivityLog.EventMessage(step)}");
             if (HttpStatus is int status) parts.Add($"HTTP {status.ToString(CultureInfo.InvariantCulture)}");
             if (DurationMs is long duration) parts.Add($"{duration.ToString(CultureInfo.InvariantCulture)} ms");
             if (ItemCount is int count) parts.Add($"Số lượng: {count.ToString(CultureInfo.InvariantCulture)}");
@@ -122,7 +124,7 @@ internal sealed class SessionActivityLog
 
     internal ActivityEntry Record(ActivityEvent evt, ActivityLevel level = ActivityLevel.Info,
         ActivityFailure failure = ActivityFailure.None, int? httpStatus = null,
-        long? durationMs = null, int? itemCount = null)
+        long? durationMs = null, int? itemCount = null, ActivityEvent? step = null)
     {
         // Invalid enum casts must never introduce caller-controlled diagnostic strings.
         if (!Enum.IsDefined(evt)) evt = ActivityEvent.UnexpectedFailure;
@@ -131,7 +133,11 @@ internal sealed class SessionActivityLog
         return Store(new ActivityEntry(DateTimeOffset.Now, evt, level, failure,
             httpStatus is >= 100 and <= 599 ? httpStatus : null,
             durationMs is >= 0 and <= 86400000 ? durationMs : null,
-            itemCount is >= 0 and <= 1000000 ? itemCount : null));
+            itemCount is >= 0 and <= 1000000 ? itemCount : null)
+        {
+            Step = step is ActivityEvent.CookiesReading or ActivityEvent.MicrosoftConnecting or ActivityEvent.XboxVerifying
+                or ActivityEvent.SessionFetching or ActivityEvent.ProfileReading or ActivityEvent.SessionSaving ? step : null
+        });
     }
 
     internal ActivityEntry RecordImportBatch(int imported, int failed, int unprocessed)
@@ -285,6 +291,7 @@ internal sealed class SessionActivityLog
             return exception is TaskCanceledException ? ActivityFailure.Timeout : ActivityFailure.Canceled;
         if (exception is TimeoutException) return ActivityFailure.Timeout;
         if (exception is MicrosoftRefreshRevokedException) return ActivityFailure.AuthenticationRequired;
+        if (exception is MinecraftProfileMissingException) return ActivityFailure.NoGameLicense;
         if (exception is HttpRequestException request)
         {
             if (request.StatusCode is { } status)
@@ -292,6 +299,7 @@ internal sealed class SessionActivityLog
                 {
                     407 => ActivityFailure.ProxyAuthentication,
                     403 => ActivityFailure.ProxyBlocked,
+                    408 or 504 => ActivityFailure.Timeout,
                     429 => ActivityFailure.RateLimited,
                     >= 500 => ActivityFailure.RemoteService,
                     401 => ActivityFailure.AuthenticationRequired,
@@ -326,6 +334,27 @@ internal sealed class SessionActivityLog
         };
     }
 
+    internal static string FailureLabel(ActivityFailure failure) => failure switch
+    {
+        ActivityFailure.InvalidInput => "Dữ liệu không hợp lệ",
+        ActivityFailure.Timeout => "Hết thời gian chờ",
+        ActivityFailure.Canceled => "Đã dừng",
+        ActivityFailure.Network => "Lỗi kết nối hoặc phản hồi HTTP",
+        ActivityFailure.Dns => "Không phân giải được máy chủ",
+        ActivityFailure.Connection => "Không kết nối được",
+        ActivityFailure.Tls => "Lỗi kết nối bảo mật TLS",
+        ActivityFailure.ProxyAuthentication => "Proxy yêu cầu xác thực",
+        ActivityFailure.ProxyBlocked => "Yêu cầu bị từ chối",
+        ActivityFailure.RateLimited => "Dịch vụ tạm giới hạn yêu cầu",
+        ActivityFailure.RemoteService => "Lỗi phía dịch vụ",
+        ActivityFailure.ProxyTunnel => "Không tạo được đường hầm qua proxy",
+        ActivityFailure.FileAccess => "Không đọc hoặc ghi được dữ liệu",
+        ActivityFailure.AuthenticationRequired => "Hết phiên hoặc cần xác minh lại",
+        ActivityFailure.NoGameLicense => "Không tìm thấy hồ sơ Minecraft Java",
+        ActivityFailure.InvalidServiceResponse => "Phản hồi dịch vụ không hợp lệ",
+        _ => "Chưa xác định được nguyên nhân"
+    };
+
     internal static ActivityEvent? ProgressEvent(string message) => message switch
     {
         "Đọc file cookie" or "Đọc dữ liệu cookie" => ActivityEvent.CookiesReading,
@@ -340,6 +369,8 @@ internal sealed class SessionActivityLog
 
     internal static string EventMessage(ActivityEvent evt) => evt switch
     {
+        ActivityEvent.ProfileReading => "Đọc hồ sơ Minecraft",
+        ActivityEvent.SessionSaving => "Lưu phiên vào máy",
         ActivityEvent.AppStarted => "Đã mở ứng dụng",
         ActivityEvent.AppClosed => "Đã đóng ứng dụng",
         ActivityEvent.UnexpectedFailure => "Ứng dụng gặp lỗi ngoài dự kiến",
@@ -356,6 +387,9 @@ internal sealed class SessionActivityLog
         ActivityEvent.RefreshFailed => "Làm mới phiên thất bại",
         ActivityEvent.AccountRemoved => "Đã xóa tài khoản khỏi danh sách",
         ActivityEvent.CookieExported => "Đã xuất file cookie theo yêu cầu",
+        ActivityEvent.NfaExported => "Đã xuất file NFA theo yêu cầu",
+        ActivityEvent.NfaImported => "Đã nhập NFA",
+        ActivityEvent.RefreshTokenImported => "Đã nhập refresh token Microsoft",
         ActivityEvent.TokenCopied => "Đã sao chép token theo yêu cầu",
         ActivityEvent.UsernameCopied => "Đã sao chép tên người chơi",
         ActivityEvent.UuidCopied => "Đã sao chép UUID",
