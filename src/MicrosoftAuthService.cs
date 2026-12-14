@@ -39,6 +39,21 @@ internal static class MicrosoftAuthService
     private const string Scope = "service::user.auth.xboxlive.com::MBI_SSL";
     private const string FallbackVerificationUri = "https://login.live.com/oauth20_remoteconnect.srf";
 
+    // Luồng OAuth2 v2.0 hiện đại (Microsoft Entra ID, tenant "consumers") — dùng bởi phần lớn
+    // công cụ/launcher bên thứ ba (vd. thư viện mã nguồn mở RaphiMC/MinecraftAuth) để đăng nhập/làm
+    // mới token. Refresh token sinh ra từ luồng này KHÔNG dùng chung client_id/scope với luồng
+    // legacy login.live.com ở trên, nên phải thử riêng. Xem minecraft.wiki/w/Microsoft_authentication.
+    private const string ClientIdV2 = "00000000402b5328";
+    private const string TokenUrlV2 = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
+    private const string ScopeV2 = "XboxLive.signin offline_access";
+
+    // Biến thể thứ 3: vẫn endpoint legacy login.live.com (nên access token vẫn dùng tiền tố "t=" như
+    // flow 1), nhưng với client_id "Java Title ID" của chính Minecraft Launcher (00000000402b5328)
+    // thay vì client_id ở flow 1, kèm redirect_uri. Nhiều tool quản lý tài khoản bên thứ ba cấp refresh
+    // token theo đúng tổ hợp này — refresh token không refresh chéo được giữa các client_id khác nhau.
+    private const string ClientIdV3 = "00000000402b5328";
+    private const string RedirectUriV3 = "https://login.live.com/oauth20_desktop.srf";
+
     private const string DeviceAuthUrl = "https://device.auth.xboxlive.com/device/authenticate";
     private const string TitleAuthUrl = "https://title.auth.xboxlive.com/title/authenticate";
     private const string UserAuthUrl = "https://user.auth.xboxlive.com/user/authenticate";
@@ -147,29 +162,67 @@ internal static class MicrosoftAuthService
 
     // ---------------------------------------------------------------- Refresh
 
-    private static async Task<(string AccessToken, string RefreshToken)> RefreshMicrosoftTokenAsync(
+    private static async Task<(string AccessToken, string RefreshToken, bool IsV2)> RefreshMicrosoftTokenAsync(
         string refreshToken, string? proxyAddress, CancellationToken ct, Action<string> saveReplacement)
     {
-        using var client = CreateClient(proxyAddress);
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        // 1. Thử luồng legacy login.live.com trước (dùng cho token do chính app này cấp qua device code).
+        var legacy = await TryRefreshAsync(TokenUrl, ClientId, Scope, refreshToken, proxyAddress, ct);
+        if (legacy is { } ok)
         {
-            ["client_id"] = ClientId,
-            ["scope"] = Scope,
+            if (!string.Equals(ok.RefreshToken, refreshToken, StringComparison.Ordinal)) saveReplacement(ok.RefreshToken);
+            return (ok.AccessToken, ok.RefreshToken, false);
+        }
+
+        // 2. Nếu bị từ chối (invalid_grant), thử luồng OAuth2 v2.0 hiện đại — refresh token cấp bởi
+        //    launcher/tool khác (kể cả dựa trên thư viện mã nguồn mở MinecraftAuth) thường thuộc luồng này.
+        var v2 = await TryRefreshAsync(TokenUrlV2, ClientIdV2, ScopeV2, refreshToken, proxyAddress, ct);
+        if (v2 is { } okV2)
+        {
+            if (!string.Equals(okV2.RefreshToken, refreshToken, StringComparison.Ordinal)) saveReplacement(okV2.RefreshToken);
+            return (okV2.AccessToken, okV2.RefreshToken, true);
+        }
+
+        // 3. Vẫn endpoint legacy nhưng client_id "Java Title ID" + redirect_uri — tổ hợp một số tool
+        //    quản lý tài khoản bên thứ ba dùng để cấp refresh token (access token trả về vẫn thuộc
+        //    flow legacy nên dùng tiền tố RpsTicket "t=" như flow 1, không phải "d=" như flow 2).
+        var v3 = await TryRefreshAsync(TokenUrl, ClientIdV3, Scope, refreshToken, proxyAddress, ct, RedirectUriV3);
+        if (v3 is { } okV3)
+        {
+            if (!string.Equals(okV3.RefreshToken, refreshToken, StringComparison.Ordinal)) saveReplacement(okV3.RefreshToken);
+            return (okV3.AccessToken, okV3.RefreshToken, false);
+        }
+
+        throw new MicrosoftRefreshRevokedException();
+    }
+
+    /// <summary>Thử refresh với 1 client_id/scope/endpoint cụ thể. Trả về null nếu bị invalid_grant
+    /// (để thử luồng khác); ném lỗi cho các thất bại khác (mạng, rate limit...).</summary>
+    private static async Task<(string AccessToken, string RefreshToken)?> TryRefreshAsync(
+        string tokenUrl, string clientId, string scope, string refreshToken, string? proxyAddress, CancellationToken ct,
+        string? redirectUri = null)
+    {
+        using var client = CreateClient(proxyAddress);
+        var fields = new Dictionary<string, string>
+        {
+            ["client_id"] = clientId,
+            ["scope"] = scope,
             ["grant_type"] = "refresh_token",
             ["refresh_token"] = refreshToken
-        });
-        using var res = await client.PostAsync(TokenUrl, form, ct);
-        // PostAsync already buffered the response. Save a received replacement before honoring cancellation.
+        };
+        if (!string.IsNullOrEmpty(redirectUri)) fields["redirect_uri"] = redirectUri;
+        using var form = new FormUrlEncodedContent(fields);
+        using var res = await client.PostAsync(tokenUrl, form, ct);
+        // PostAsync already buffered the response. Read it fully before honoring cancellation.
         string text = await res.Content.ReadAsStringAsync(CancellationToken.None);
         if (!res.IsSuccessStatusCode)
         {
             string? code = null;
             try { code = JsonDocument.Parse(text).RootElement.GetProperty("error").GetString(); } catch { }
-            if ((int)res.StatusCode == 400 && code == "invalid_grant") throw new MicrosoftRefreshRevokedException();
+            if ((int)res.StatusCode == 400 && code == "invalid_grant") return null;
             throw new HttpRequestException("Làm mới phiên Microsoft thất bại.", null, res.StatusCode);
         }
 
-        return ReadMicrosoftRefreshResponse(text, refreshToken, saveReplacement);
+        return ReadMicrosoftRefreshResponse(text, refreshToken, _ => { });
     }
 
     internal static (string AccessToken, string RefreshToken) ReadMicrosoftRefreshResponse(
@@ -190,24 +243,33 @@ internal static class MicrosoftAuthService
         Action<string> saveReplacement)
     {
         progress.Report("Kết nối Microsoft OAuth");
-        var (access, newRefresh) = await RefreshMicrosoftTokenAsync(refreshToken, proxyAddress, ct, saveReplacement);
+        var (access, newRefresh, isV2) = await RefreshMicrosoftTokenAsync(refreshToken, proxyAddress, ct, saveReplacement);
         ct.ThrowIfCancellationRequested();
-        return await ExchangeAsync(access, newRefresh, progress, ct, proxyAddress);
+        // Token được refresh lại (không phải đăng nhập mới bằng device code của chính app) — theo đúng
+        // flow đã kiểm chứng (XboxLiveTokenRequest/XstsTokenRequest của tool bên thứ ba), Xbox Live
+        // chấp nhận xác thực KHÔNG cần DeviceToken/TitleToken (ProofOfPossession) cho các token loại này;
+        // gửi kèm chữ ký/ProofKey không cần thiết có thể khiến Xbox trả 403.
+        return await ExchangeAsync(access, newRefresh, progress, ct, proxyAddress, isV2, useDeviceProof: false);
     }
 
     // ---------------------------------------------------------------- Xbox + Minecraft
 
     internal static async Task<MicrosoftLoginResult> ExchangeAsync(
-        string msAccessToken, string refreshToken, IProgress<string> progress, CancellationToken ct, string? proxyAddress = null)
+        string msAccessToken, string refreshToken, IProgress<string> progress, CancellationToken ct,
+        string? proxyAddress = null, bool isV2AccessToken = false, bool useDeviceProof = true)
     {
         using var client = CreateClient(proxyAddress);
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 
         progress.Report("Xác nhận phiên Xbox");
-        string device = await DeviceTokenAsync(client, key, ct);
-        string title = await TitleTokenAsync(client, key, msAccessToken, device, ct);
-        string user = await UserTokenAsync(client, key, msAccessToken, ct);
-        var (userHash, xsts) = await XstsAsync(client, key, user, device, title, ct);
+        string? device = null, title = null;
+        if (useDeviceProof)
+        {
+            device = await DeviceTokenAsync(client, key, ct);
+            title = await TitleTokenAsync(client, key, msAccessToken, device, isV2AccessToken, ct);
+        }
+        string user = await UserTokenAsync(client, key, msAccessToken, isV2AccessToken, useDeviceProof, ct);
+        var (userHash, xsts) = await XstsAsync(client, key, user, device, title, useDeviceProof, ct);
 
         progress.Report("Lấy phiên Minecraft Java");
         string mcToken = await LoginWithXboxAsync(client, userHash, xsts, ct);
@@ -237,7 +299,11 @@ internal static class MicrosoftAuthService
         return (await SignedPostAsync(client, key, DeviceAuthUrl, payload, "1", ct)).Token;
     }
 
-    private static async Task<string> TitleTokenAsync(HttpClient client, ECDsa key, string msAccessToken, string deviceToken, CancellationToken ct)
+    // "t=" cho access token của flow legacy login.live.com; "d=" cho access token của flow
+    // OAuth2 v2.0/Identity Platform (tenant "consumers") — xem minecraft.wiki/w/Microsoft_authentication.
+    private static string RpsTicket(string msAccessToken, bool isV2) => (isV2 ? "d=" : "t=") + msAccessToken;
+
+    private static async Task<string> TitleTokenAsync(HttpClient client, ECDsa key, string msAccessToken, string deviceToken, bool isV2, CancellationToken ct)
     {
         var payload = new
         {
@@ -245,7 +311,7 @@ internal static class MicrosoftAuthService
             {
                 AuthMethod = "RPS",
                 DeviceToken = deviceToken,
-                RpsTicket = $"t={msAccessToken}", // "t=" cho flow login.live.com (không phải "d=" của Azure AD)
+                RpsTicket = RpsTicket(msAccessToken, isV2),
                 SiteName = "user.auth.xboxlive.com",
                 ProofKey = ProofKey(key)
             },
@@ -255,7 +321,7 @@ internal static class MicrosoftAuthService
         return (await SignedPostAsync(client, key, TitleAuthUrl, payload, "1", ct)).Token;
     }
 
-    private static async Task<string> UserTokenAsync(HttpClient client, ECDsa key, string msAccessToken, CancellationToken ct)
+    private static async Task<string> UserTokenAsync(HttpClient client, ECDsa key, string msAccessToken, bool isV2, bool useDeviceProof, CancellationToken ct)
     {
         var payload = new
         {
@@ -263,31 +329,49 @@ internal static class MicrosoftAuthService
             {
                 AuthMethod = "RPS",
                 SiteName = "user.auth.xboxlive.com",
-                RpsTicket = $"t={msAccessToken}"
+                RpsTicket = RpsTicket(msAccessToken, isV2)
             },
             RelyingParty = "http://auth.xboxlive.com",
             TokenType = "JWT"
         };
-        return (await SignedPostAsync(client, key, UserAuthUrl, payload, "2", ct)).Token;
+        var res = useDeviceProof
+            ? await SignedPostAsync(client, key, UserAuthUrl, payload, "2", ct)
+            : await PlainPostAsync(client, UserAuthUrl, payload, ct);
+        return res.Token;
     }
 
     private static async Task<(string UserHash, string Token)> XstsAsync(
-        HttpClient client, ECDsa key, string userToken, string deviceToken, string titleToken, CancellationToken ct)
+        HttpClient client, ECDsa key, string userToken, string? deviceToken, string? titleToken, bool useDeviceProof, CancellationToken ct)
     {
-        var payload = new
-        {
-            RelyingParty = McRelyingParty,
-            TokenType = "JWT",
-            Properties = new
+        // Không có DeviceToken/TitleToken/ProofKey khi không dùng device proof — đúng theo flow đã
+        // kiểm chứng của tool bên thứ ba (chỉ gửi UserTokens + SandboxId).
+        object payload = useDeviceProof
+            ? new
             {
-                UserTokens = new[] { userToken },
-                DeviceToken = deviceToken,
-                TitleToken = titleToken,
-                ProofKey = ProofKey(key),
-                SandboxId = "RETAIL"
+                RelyingParty = McRelyingParty,
+                TokenType = "JWT",
+                Properties = new
+                {
+                    UserTokens = new[] { userToken },
+                    DeviceToken = deviceToken,
+                    TitleToken = titleToken,
+                    ProofKey = ProofKey(key),
+                    SandboxId = "RETAIL"
+                }
             }
-        };
-        var res = await SignedPostAsync(client, key, XstsUrl, payload, "1", ct);
+            : new
+            {
+                RelyingParty = McRelyingParty,
+                TokenType = "JWT",
+                Properties = new
+                {
+                    UserTokens = new[] { userToken },
+                    SandboxId = "RETAIL"
+                }
+            };
+        var res = useDeviceProof
+            ? await SignedPostAsync(client, key, XstsUrl, payload, "1", ct)
+            : await PlainPostAsync(client, XstsUrl, payload, ct);
         if (string.IsNullOrEmpty(res.UserHash))
             throw new JsonException("Phản hồi Xbox thiếu userhash.");
         return (res.UserHash, res.Token);
@@ -309,6 +393,24 @@ internal static class MicrosoftAuthService
         request.Headers.TryAddWithoutValidation("Signature", Convert.ToBase64String(Sign(key, url, body)));
 
         using var res = await client.SendAsync(request, ct);
+        return await ReadXboxResponseAsync(res, ct);
+    }
+
+    /// <summary>POST JSON thuần, không chữ ký/ProofKey — dùng cho token refresh (không có device proof),
+    /// khớp đúng với cách tool bên thứ ba gọi user.auth.xboxlive.com/xsts.auth.xboxlive.com.</summary>
+    private static async Task<XboxToken> PlainPostAsync(HttpClient client, string url, object payload, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
+        };
+        request.Headers.TryAddWithoutValidation("Accept", "application/json");
+        using var res = await client.SendAsync(request, ct);
+        return await ReadXboxResponseAsync(res, ct);
+    }
+
+    private static async Task<XboxToken> ReadXboxResponseAsync(HttpResponseMessage res, CancellationToken ct)
+    {
         string text = await res.Content.ReadAsStringAsync(ct);
         if (!res.IsSuccessStatusCode)
         {

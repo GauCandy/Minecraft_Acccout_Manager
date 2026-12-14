@@ -6,7 +6,7 @@ Bạn giữ tài khoản, chỉ gửi đi **mã NFA** (Minecraft Access Token): 
 
 ## Tính năng
 
-- **Thêm tài khoản:** **Đăng nhập Microsoft** bằng mã thiết bị hoặc **nhập cookie** (dán hoặc chọn file `.txt` / `.json`). Mục nhập refresh token đang tạm gỡ để sửa lỗi.
+- **Thêm tài khoản:** **Đăng nhập Microsoft** bằng mã thiết bị, **nhập cookie** (dán hoặc chọn file `.txt` / `.json`), hoặc **nhập refresh token** (dán chuỗi `M....`/`EwA...` lấy từ nơi khác).
 - **📋 Quản lý nhiều tài khoản:** tích chọn để làm mới token, sao chép NFA hàng loạt.
 - **🏷 Tag & bộ lọc** để phân loại tài khoản.
 - **🌐 Proxy đa luồng:** giúp làm mới mã NFA nhanh hơn. N proxy thì làm mới N tài khoản cùng lúc thay vì lần lượt từng cái.
@@ -16,7 +16,7 @@ Bạn giữ tài khoản, chỉ gửi đi **mã NFA** (Minecraft Access Token): 
 
 **Proxy trong game:** bấm **Gắn vào game** trên thẻ SOCKS5, chọn client rồi bấm **Gắn proxy** khi game đang ở menu chính hoặc danh sách máy chủ. Có thể vào **Proxy trong game → Kết nối trực tiếp** để gỡ proxy. Tính năng này hỗ trợ Minecraft Java 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2 và 26.3 bản gốc hoặc Fabric, kể cả qua Prism Launcher. Cần JDK có `java` và `jps`. Chỉ kết nối TCP mới dùng SOCKS5, còn phiên đăng nhập và phân giải tên máy chủ vẫn do game xử lý.
 
-1. Windows: chạy bộ cài `.msi`. Linux Mint 21/22 x64: mở bộ cài `_amd64.deb`. Arch Linux x86_64: dùng `sudo pacman -U ./minecraft-account-manager-1.1.0-1-x86_64.pkg.tar.zst`. Sau khi cài, mở **Minecraft Account Manager** từ menu ứng dụng.
+1. Windows: chạy bộ cài `.msi`. Linux Mint 21/22 x64: mở bộ cài `_amd64.deb`. Arch Linux x86_64: dùng `sudo pacman -U ./minecraft-account-manager-1.1.1-1-x86_64.pkg.tar.zst`. Sau khi cài, mở **Minecraft Account Manager** từ menu ứng dụng.
 2. Bấm **🔑 Đăng nhập Microsoft** và nhập mã trên trang Microsoft.
 3. Bấm **📋 Sao chép Token** rồi gửi cho người mượn. Hết hạn thì bấm **⚡ Làm mới Token**.
 
@@ -40,13 +40,13 @@ Tạo cả bộ cài Windows x64 và Linux Mint/Ubuntu x64 trên Windows (cần 
 
 Kết quả trong `publish/`:
 
-- `MinecraftAccountManager-1.1.0-win-x64.msi`: cài theo tài khoản Windows, có shortcut và mục gỡ cài đặt.
-- `MinecraftAccountManager_1.1.0_amd64.deb`: bộ cài Linux Mint 21/22 x64, kèm .NET runtime và mục menu ứng dụng.
+- `MinecraftAccountManager-1.1.1-win-x64.msi`: cài theo tài khoản Windows, có shortcut và mục gỡ cài đặt.
+- `MinecraftAccountManager_1.1.1_amd64.deb`: bộ cài Linux Mint 21/22 x64, kèm .NET runtime và mục menu ứng dụng.
 
 Đóng gói cùng bản Linux cho Arch Linux x86_64 bằng `dpkg-deb`, GNU `tar` và `zstd`:
 
 ```sh
-sh packaging/build-arch.sh publish/MinecraftAccountManager_1.1.0_amd64.deb
+sh packaging/build-arch.sh publish/MinecraftAccountManager_1.1.1_amd64.deb
 ```
 
 Cả hai bản giữ dữ liệu trong `~/minecraft_cookie_manager/`; gỡ ứng dụng không xóa dữ liệu này. Không cần cài .NET riêng trên máy sử dụng. Linux cần các thư viện hệ thống được khai báo trong gói `.deb`; trình cài đặt giải quyết các phụ thuộc này.
